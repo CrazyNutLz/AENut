@@ -16,7 +16,7 @@ import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
 /** Only for the immediate getItems().forEach(out::add) in buildFinalItemList.
- * No shortcut for a lazy view, a filter, a foreign leaf or a second network. */
+ * Only the single native leaf can take the flat shortcut. */
 public final class FlatNetwork {
     private FlatNetwork() {}
 
@@ -33,6 +33,8 @@ public final class FlatNetwork {
                 return leaves.entrySet().stream().flatMap(part -> snapshot(part.getValue()));
             }
         }
+        if (view.getClass() == NetworkItemList.class && view instanceof GraphItems.Source)
+            return GraphItems.items((GraphItems.Source) view, root);
         return view.getItems();
     }
 

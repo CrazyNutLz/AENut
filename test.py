@@ -89,7 +89,7 @@ if __name__ == "__main__":
             "appeng.tile.storage.TileIOPort": "PortMixin",
             cache: ("PatternGroupsMixin", "RebuildListsMixin"),
             "appeng.util.item.HashBasedItemList": ("RecordMergeMixin", "OwnedRecordMixin"),
-            "appeng.util.item.NetworkItemList": "NetworkSnapshotMixin",
+            "appeng.util.item.NetworkItemList": ("NetworkSnapshotMixin", "NetworkGraphMixin"),
             "appeng.util.inv.ItemListIgnoreCrafting": "WrappedListMixin"})
         run(tmp, cp, "Projection", deps["appliedenergistics2"])
         compile_java(tmp, [SRC / "Checks.java", SRC / "ChangeChecks.java", SRC / "PatternHelper.java"], cp, release=17)

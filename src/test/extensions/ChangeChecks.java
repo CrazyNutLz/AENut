@@ -194,6 +194,185 @@ public final class ChangeChecks {
         System.out.println("PASS 160 immediate snapshots, ordered identity, vacant records, filters, callbacks, aliases and nesting");
     }
 
+    @SuppressWarnings("unchecked")
+    static appeng.api.storage.IMENetworkInventory<IAEItemStack> networkKey(int code) {
+        Class<?> type = appeng.api.storage.IMENetworkInventory.class;
+        return (appeng.api.storage.IMENetworkInventory<IAEItemStack>) java.lang.reflect.Proxy.newProxyInstance(
+                ChangeChecks.class.getClassLoader(), new Class[]{type}, (p, method, args) -> switch (method.getName()) {
+                    case "hashCode" -> code;
+                    case "equals" -> p == args[0];
+                    default -> throw new AssertionError(method.getName());
+                });
+    }
+
+    static final class Diamond {
+        final NetworkItemList<IAEItemStack> root;
+        final List<Integer> trace = new ArrayList<>();
+        final IdentityHashMap<Object, Integer> ids = new IdentityHashMap<>();
+        final HashBasedItemList shared = new HashBasedItemList();
+        Diamond(int n, int mode) {
+            var a = networkKey(1);
+            var b = networkKey(17);
+            var c = networkKey(mode % 3 == 0 ? 1 : 2);
+            var d = networkKey(33);
+            var e = networkKey(0);
+            root = new NetworkItemList<>(a, HashBasedItemList::new);
+            var left = new NetworkItemList<>(b, HashBasedItemList::new);
+            var right = new NetworkItemList<>(c, HashBasedItemList::new);
+            var leaf = new NetworkItemList<>(d, HashBasedItemList::new);
+            var distinct = new HashBasedItemList();
+            for (int i = 0; i < n; ++i) {
+                var item = Checks.stack(i, i % 101, i + 1);
+                shared.add(item);
+                distinct.add(item);
+                ids.put(shared.findPrecise(item), i);
+                ids.put(distinct.findPrecise(item), i + n);
+            }
+            root.addNetworkItems(b, left);
+            root.addNetworkItems(c, right);
+            root.addNetworkItems(null, shared);
+            left.addNetworkItems(d, leaf);
+            right.addNetworkItems(d, leaf);
+            left.addNetworkItems(e, shared);
+            right.addNetworkItems(e, distinct);
+            leaf.addNetworkItems(a, root);
+            leaf.addNetworkItems(d, shared);
+            if (mode >= 0) {
+                left.addFilter(x -> { trace.add(-3); return (ids.get(x) & 1) == 0; });
+                right.addFilter(x -> { trace.add(-4); return ids.get(x) % 3 != 1; });
+                root.addFilter(x -> { trace.add(-5); return ids.get(x) % 7 == 1; });
+                root.addFilter(x -> { trace.add(-6); return ids.get(x) % 4 != 3; });
+            }
+        }
+
+        @SuppressWarnings("unchecked")
+        void consume(boolean fast, int mode) {
+            int[] calls = {0};
+            IItemList<IAEItemStack> out = (IItemList<IAEItemStack>) java.lang.reflect.Proxy.newProxyInstance(
+                    getClass().getClassLoader(), new Class[]{IItemList.class}, (proxy, method, args) -> {
+                        assert method.getName().equals("add");
+                        trace.add(Objects.requireNonNull(ids.get(args[0])));
+                        int c = ++calls[0];
+                        if (c == 2 && mode == 1) throw new IllegalStateException("destination");
+                        if (c == 3 && mode == 2) trace.add(1000000 + fill(fast).size());
+                        if (c == 4 && mode == 3) shared.resetStatus();
+                        return null;
+                    });
+            if (fast) assert root.buildFinalItemList(out) == out;
+            else root.getItems().forEach(out::add);
+        }
+
+        HashBasedItemList fill(boolean fast) {
+            var out = new HashBasedItemList();
+            if (fast) root.buildFinalItemList(out);
+            else root.getItems().forEach(out::add);
+            return out;
+        }
+    }
+
+    static void graphs() {
+        for (int seed = 0; seed < 120; seed++) {
+            int mode = seed % 5;
+            Diamond control = new Diamond(seed + 5, mode), patched = new Diamond(seed + 5, mode);
+            for (var x : new Diamond[]{control, patched}) {
+                try {
+                    x.consume(x == patched, mode);
+                    assert mode != 1;
+                } catch (IllegalStateException e) {
+                    assert mode == 1 && "destination".equals(e.getMessage());
+                }
+            }
+            assert control.trace.equals(patched.trace);
+            var ref = control.fill(false).iterator();
+            for (var item : patched.fill(true)) { assert ref.hasNext(); Checks.same(ref.next(), item); }
+            assert !ref.hasNext();
+        }
+        System.out.println("PASS 120 network diamonds, cycles, overlaps, filters, distinct identity, nesting and exceptions");
+    }
+
+    static void graphBench() {
+        for (int n : new int[]{16, 128, 2048, 8192}) {
+            var cut = new Diamond(n, -1);
+            bench("graph-" + n, 32768/n, () -> cut.fill(false), () -> cut.fill(true));
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    static List<String> oddGraph(boolean fast, int mode) {
+        var trace = new ArrayList<String>();
+        var a = networkKey(1);
+        var b = networkKey(1);
+        var c = networkKey(1);
+        var r = new NetworkItemList<IAEItemStack>(a, HashBasedItemList::new);
+        var node = new NetworkItemList<IAEItemStack>(b, HashBasedItemList::new);
+        var stack = Checks.stack(21, 2, 15);
+        var other = stack.copy();
+        var values = new ArrayList<>(Arrays.asList(stack, other, null, stack, null, other));
+        IItemList<IAEItemStack> list = (IItemList<IAEItemStack>) java.lang.reflect.Proxy.newProxyInstance(
+                ChangeChecks.class.getClassLoader(), new Class[]{IItemList.class}, (proxy, method, args) -> {
+                    assert method.getName().equals("spliterator") : method;
+                    trace.add("capture");
+                    return values.spliterator();
+                });
+        node.addNetworkItems(b, list);
+        node.addNetworkItems(a, r);
+        r.addNetworkItems(b, node);
+        r.addNetworkItems(c, list);
+        java.util.function.Predicate<IAEItemStack> filter = new java.util.function.Predicate<>() {
+            int count;
+            @Override public boolean test(IAEItemStack x) {
+                trace.add("probe" + count);
+                if (mode == 1) values.clear();
+                if (mode == 2 && count == 2) throw new IllegalArgumentException("filter");
+                if (mode == 3 && count == 0) node.addFilter(item -> false);
+                return (++count & 1) == 0;
+            }
+            @Override public java.util.function.Predicate<IAEItemStack> and(
+                    java.util.function.Predicate<? super IAEItemStack> ignored) { throw new AssertionError("and"); }
+            @Override public java.util.function.Predicate<IAEItemStack> or(
+                    java.util.function.Predicate<? super IAEItemStack> otherFilter) {
+                trace.add("or");
+                return java.util.function.Predicate.super.or(otherFilter);
+            }
+        };
+        node.addFilter(filter);
+        node.addFilter(item -> { trace.add("second"); return item == other; });
+        r.addFilter(item -> { trace.add("outer"); return true; });
+        IItemList<IAEItemStack> out = (IItemList<IAEItemStack>) java.lang.reflect.Proxy.newProxyInstance(
+                ChangeChecks.class.getClassLoader(), new Class[]{IItemList.class}, (proxy, method, args) -> {
+                    assert method.getName().equals("add") : method;
+                    trace.add(args[0] == null ? "null" : args[0] == stack ? "first" : "second-stack");
+                    if (mode == 4 && !trace.contains("mutation")) {
+                        trace.add("mutation");
+                        r.addNetworkItems(null, list);
+                    }
+                    return null;
+                });
+        try {
+            if (fast) r.buildFinalItemList(out);
+            else r.getItems().forEach(out::add);
+        } catch (IllegalArgumentException | ConcurrentModificationException ex) {
+            trace.add(ex.getClass().getName());
+        }
+        assert trace.contains("capture");
+        return trace;
+    }
+
+    static void testDeepGraphs() {
+        for (int i = 0; i < 5; i++) {
+            List<String> control = oddGraph(false, i), candidate = oddGraph(true, i);
+            assert control.equals(candidate) : control + " vs " + candidate;
+        }
+        var special = new NetworkItemList<IAEItemStack>(null, HashBasedItemList::new) {
+            @Override public java.util.stream.Stream<IAEItemStack> getItems() {
+                return java.util.stream.Stream.of(Checks.stack(1, 2, 3));
+            }
+        };
+        assert special.buildFinalItemList().size() == 1;
+        assert special instanceof GraphItems.Source;
+        System.out.println("PASS foreign lists, aliases, nulls, eager reads, filter side effects, CME, subclass");
+    }
+
     static volatile Object sink;
 
     static void bench(String name, int loops, Supplier<Object> baseline, Supplier<Object> patched) {
@@ -237,7 +416,10 @@ public final class ChangeChecks {
         patterns();
         shared();
         network();
+        graphs();
+        testDeepGraphs();
         if (args.length == 0) return;
+        graphBench();
         for (int n : new int[]{256, 4096, 32768}) testOwned(n);
         for (int size : new int[]{64, 8192}) {
             var leaf = new Leaf(size, 0);
