@@ -2,7 +2,7 @@
 from pathlib import Path
 
 
-def ports(source, dest, *, long_run=False):
+def ports(source, dest, *, long_run=False, stocking=False):
     from probe_phase import phased
     from probe_sources import ROOT as gt
 
@@ -29,6 +29,36 @@ def ports(source, dest, *, long_run=False):
     if text.count(guard) != 1:
         raise ValueError("review shutdown guard")
     text = text.replace(guard, "if (!done || !grids || tails == null || fill == null || tesla == null) return;")
+    if not long_run:
+        # Read each FILL battery on the same enable, load or chunk hook as
+        # the EMPTY fixture, before AE gets to debit the first idle tick.
+        seen = "    private void energy(World w, boolean loading) throws Exception {"
+        observe = "        if (row != null) getLogger().info(row);"
+        if text.count(seen) != 1 or text.count(observe) != 1:
+            raise ValueError("review cold energy observation")
+        text = text.replace(seen, "    private final boolean[] fillLoaded = new boolean[PortProbe.GRIDS];\n" + seen)
+        text = text.replace(observe, observe + """
+        if (!loading || !w.isChunkLoaded(0, 0)) return;
+        for (int d = 0; d < fillLoaded.length; ++d) {
+            if (fillLoaded[d] || !w.getName().equals(PREFIX + id(d))) continue;
+            need(Bukkit.isPrimaryThread(), "async FILL snapshot");
+            Object handle = AeProbe.get(w, "getHandle");
+            Object power = ae.at(handle, 6, PortProbe.Y, 7, ae.powerBlock, false);
+            getLogger().info("NutFillLoaded index=" + d + " tick=" + tick
+                    + " clock=" + AeProbe.get(handle, "func_82737_E")
+                    + " charge=" + AeProbe.get(power, "getAECurrentPower"));
+            fillLoaded[d] = true;
+            break;
+        }""")
+    if stocking:
+        if not long_run:
+            raise ValueError("stocking requires the complete endurance window")
+        text = text.replace(start, "    private StockingProbe stock;\n\n" + start + """
+        if (tick == StockingProbe.SETUP) stock = new StockingProbe(regular, fill);
+        if (stock != null) stock.step(tick);""")
+        text = text.replace("tails == null ||", "stock == null || tails == null ||")
+        text = text.replace(end, end + "\n            stock.audit(-1);")
+        files = [*files, Path(__file__).resolve().parents[1] / "src/test/industrial/nut/test/StockingProbe.java"]
     file.write_text(text, "utf8", newline="\n")
     return [*files, gt / "src/test/expanded/nut/test/TeslaProbe.java",
             Path(__file__).resolve().parents[1] / "src/test/industrial/nut/test/PortProbe.java"]

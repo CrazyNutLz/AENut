@@ -102,3 +102,89 @@ def verify(folder: Path, text, cold, elapsed, first_transfer=None, *, endurance=
     require(digest == int(logs[-1][5]) and total == float(logs[-1][4]), "shutdown and disk differ")
     return dict(grids=64, moved=64 * 1253376, checked=64 * 256 * 24576, charge=total, charges=charges,
                 signature=signature.hexdigest(), digest=digest, checkpoints=logs)
+
+
+def empty_startup(text, old_text, elapsed):
+    """Predict the FILL start using only the separate EMPTY networks.
+
+    In this controllerless fixture EnergyGridCache and PathGridCache are
+    updated in Grid.caches.values() order. A first-tick drain can precede
+    the initial channel calculation. Require one common phase across all
+    128 EMPTY meters, including t100 before the first FILL observation.
+    No per-grid fitting, rounding or tolerance.
+    """
+    import ae_check
+    import candidate_check
+
+    prior = candidate_check.final_readings(old_text)
+    require(ae_check.states(text, 16, 8, 16000000, "aeLoaded") == prior,
+            "wrong EMPTY charge or clock on cold load")
+    epochs = {data[0] for data in prior.values()}
+    require(len(epochs) == 1 and elapsed > 0, "inconsistent cold clocks")
+    epoch, = epochs
+    start = sum(Decimal(str(q)) for _, values in prior.values() for q in values)
+    idle = Decimal("87.34375")
+    # Dense battery + drive + four ports, five channel consumers.
+    usage = Decimal(10)
+    fee = 6 * 5 * usage / 128
+    rows = re.findall(r"NutMatrix ae round=\d+ grids=\d+ delivered=66978048 finished=512 charge=([0-9.E+]+)"
+                      r" ports=4 items=16744704,16744576,16744448,16744320(?: mid=0)? tick=(\d+)", text)
+    require([int(t) for _, t in rows] == [100, 1100, 1650], "cold EMPTY inventory trace")
+    extra = Decimal(rows[0][0]) - (start - 128 * idle * 99)
+    require(extra in (0, 128 * fee), "unexpected EMPTY startup channel charge")
+    shift = int(extra != 0)
+    for amount, tick in rows:
+        require(Decimal(amount) == start - 128 * (idle * (int(tick) - 1) - shift * fee),
+                "cold EMPTY trace drift")
+
+    def exact(d, ticks, values):
+        require(len(values) == 8, "incomplete EMPTY checkpoint")
+        for init, actual in zip(prior[d][1], values):
+            require(Decimal(str(init)) - Decimal(str(actual)) == idle * ticks - shift * fee,
+                    "cold EMPTY meter drift " + str(d))
+
+    samples = re.findall(r"NutProbe aeStored index=(\d+) clock=(\d+) energy=([0-9,.E+]+)", text)
+    want = {(d, t) for d in range(16) for t in range(400, 1601, 400)}
+    for index, clock, values in samples:
+        d, tick = int(index), int(clock) - epoch
+        require((d, tick) in want, "unexpected cold checkpoint")
+        want.remove((d, tick))
+        # In this fixture WorldSaveEvent is before the next grid update.
+        exact(d, tick - 1, values.split(","))
+    require(not want, "missing cold checkpoint")
+    last = candidate_check.final_readings(text)
+    for d, (clock, values) in last.items():
+        require(clock - epoch == elapsed, "cold stop clock")
+        exact(d, elapsed, values)
+    return epoch, shift
+
+
+def reload_balance(text, old_text, old, new):
+    """Check all 64 pre-tick readings, idle units and the stopped inventory across a cold load."""
+    old_clock, shift = empty_startup(text, old_text, new["elapsed"])
+    for name in ("grids", "moved", "checked", "signature", "digest"):
+        require(old[name] == new[name], "FILL reload changed " + name)
+    samples = re.findall(r"NutFillLoaded index=(\d+) tick=(\d+) clock=(\d+) charge=([0-9.E+]+)", text)
+    require(len(samples) == 64 and sorted(int(s[0]) for s in samples) == list(range(64)),
+            "incomplete cold FILL readings")
+    idle = Decimal("230.46875")
+    # Dense battery + drive + one port. Both consumers use one channel.
+    once = shift * Decimal(3 * 2 * 10) / 128
+    consumed = []
+    for i, tick, clock, amount in samples:
+        d = int(i)
+        require(int(tick) == 0 and int(clock) == old_clock, "late FILL reload observation " + i)
+        start = Decimal(old["charges"][d])
+        end = Decimal(new["charges"][d])
+        require(start == Decimal(amount), "FILL reload did not restore exact energy " + i)
+        length, rem = divmod(start - end + once, idle)
+        require(rem == 0 and length == new["elapsed"] > 0, "invalid idle cost " + i)
+        consumed.append(int(length))
+    points = new["checkpoints"]
+    require(all(int(row[5]) == old["digest"] for row in points), "FILL reload inventory drift")
+    require(Decimal(points[0][4]) == Decimal(old["charge"]) - 64 * (idle * 179 - once), "first FILL charge")
+    for earlier, later in zip(points, points[1:]):
+        stop = int(later[0])
+        delta = (new["elapsed"] + 1 if stop < 0 else stop) - int(earlier[0])
+        require(Decimal(earlier[4]) - Decimal(later[4]) == idle * 64 * delta, "FILL idle delta")
+    return dict(restored=len(samples), firstChannelDelay=shift, minIdle=min(consumed), maxIdle=max(consumed), totalIdle=sum(consumed))
