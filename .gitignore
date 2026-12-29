@@ -1,0 +1,11 @@
+/build/
+/local/
+/lab/
+/run/
+*.jar
+*.class
+*.log
+*.jfr
+__pycache__/
+*.pyc
+.idea/
