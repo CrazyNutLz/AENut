@@ -88,7 +88,7 @@ if __name__ == "__main__":
             "appeng.util.item.PrioritizedNetworkItemList": "PriorityViewMixin",
             "appeng.tile.storage.TileIOPort": "PortMixin",
             cache: ("PatternGroupsMixin", "RebuildListsMixin"),
-            "appeng.util.item.HashBasedItemList": "RecordMergeMixin",
+            "appeng.util.item.HashBasedItemList": ("RecordMergeMixin", "OwnedRecordMixin"),
             "appeng.util.item.NetworkItemList": "NetworkSnapshotMixin",
             "appeng.util.inv.ItemListIgnoreCrafting": "WrappedListMixin"})
         run(tmp, cp, "Projection", deps["appliedenergistics2"])

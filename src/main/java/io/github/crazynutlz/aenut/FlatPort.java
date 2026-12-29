@@ -25,6 +25,26 @@ public final class FlatPort {
         boolean aenut$isNativeList();
     }
 
+    public interface Owned {
+        int aenut$source();
+    }
+
+    // A proven list is built exclusively by direct native copies. Each
+    // distinct backing store therefore owns disjoint stack identities.
+    static int source(IItemList<?> list) {
+        return list instanceof Owned ? ((Owned) list).aenut$source() : 0;
+    }
+
+    private static boolean independent(List<Map.Entry<Integer, IItemList>> entries) {
+        if (entries.size() > 16) return false;
+        for (int i = 0; i < entries.size(); ++i) {
+            int token = source(entries.get(i).getValue());
+            if (token == 0) return false;
+            for (int j = 0; j < i; ++j) if (token == source(entries.get(j).getValue())) return false;
+        }
+        return true;
+    }
+
     public interface View {
         Stream<?> aenut$ascending(Object network);
     }
@@ -54,6 +74,14 @@ public final class FlatPort {
         }
         if (ordered.size() > 1) ordered.sort(Map.Entry.comparingByKey());
         List<IAEStack> snapshot = new ArrayList<>(expected);
+        if (independent(ordered)) {
+            for (Map.Entry<Integer,IItemList> part : ordered) part.getValue().forEach(v -> snapshot.add((IAEStack) v));
+            if (snapshot.size() == expected && independent(ordered)) return snapshot.stream();
+            // A sparse iterator may prune records. Never traverse it again.
+            ReferenceOpenHashSet<IAEStack> visited = new ReferenceOpenHashSet<>(expected);
+            snapshot.removeIf(v -> !visited.add(v));
+            return snapshot.stream();
+        }
         ReferenceOpenHashSet<IAEStack> seen = new ReferenceOpenHashSet<>(expected);
         Consumer<IAEStack> append = stack -> {
             if (seen.add(stack)) snapshot.add(stack);

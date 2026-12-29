@@ -26,13 +26,15 @@ public final class Checks {
         String uni = Compatibility.digest(new File(args[1]));
         String fast = Compatibility.digest(new File(args[2]));
         Properties properties = new Properties();
-        assert Compatibility.select(true, ae, uni, fast, properties).size() == 7;
+        assert Compatibility.select(true, ae, uni, fast, properties).size() == 8;
         assert Compatibility.select(false, ae, uni, fast, properties).isEmpty();
         assert Compatibility.select(true, ae + "0", uni, fast, properties).isEmpty();
         assert Compatibility.select(true, ae, uni.substring(1), fast, properties).isEmpty();
         assert Compatibility.select(true, ae, uni, "", properties).isEmpty();
         var config = Files.createTempDirectory(java.nio.file.Path.of("."), "markers");
         assert Compatibility.select(true, ae, uni, fast, Compatibility.switches(null, properties)).isEmpty();
+        Files.createFile(config.resolve("aenut-disable-owned.flag"));
+        assert Compatibility.select(true, ae, uni, fast, Compatibility.switches(config.toFile(), properties)).size() == 7;
         Files.createFile(config.resolve("aenut-disable-records.flag"));
         assert Compatibility.select(true, ae, uni, fast, Compatibility.switches(config.toFile(), properties)).size() == 6;
         Files.createFile(config.resolve("aenut-disable-rebuild.flag"));
@@ -72,6 +74,20 @@ public final class Checks {
         var field = HashBasedItemList.class.getDeclaredField("records");
         field.setAccessible(true);
         assert field.get(new HashBasedItemList()) instanceof MergeRecords;
+        var unique = new HashBasedItemList();
+        var wrapper = new ItemListIgnoreCrafting<>(unique);
+        for (int i = 0; i < 8192; ++i) unique.addCrafting(stack(i, i % 313, i));
+        assert FlatPort.source(unique) != 0 && FlatPort.source(wrapper) == FlatPort.source(unique);
+        unique.addRequestable(stack(16642, 1022, 1));
+        assert FlatPort.source(unique) == 0 && FlatPort.source(wrapper) == 0;
+        unique.resetStatus();
+        unique.isEmpty();
+        unique.add(stack(1, 4, 1));
+        assert FlatPort.source(unique) == 0;
+        var separate = new Properties();
+        separate.setProperty("aenut.records", "false");
+        assert !Compatibility.select(true, Compatibility.AE, Compatibility.UNI,
+                Compatibility.FASTUTIL, separate).contains("OwnedRecordMixin");
         // A non-native occupant may have side effects on the second probe.
         // Exercise refusal without ever invoking foreign equality here.
         MergeRecords mixed = new MergeRecords();
@@ -195,6 +211,24 @@ public final class Checks {
             for (int i = 0; i < a.leaves.size(); i++)
                 assert a.leaves.get(i).size() == b.leaves.get(i).size();
         }
+        // A non-native producer may legally return another bucket's
+        // native stack reference from copy(). Simulate that exact insertion.
+        try {
+            var put = HashBasedItemList.class.getDeclaredMethod("putItemRecord", IAEItemStack.class);
+            put.setAccessible(true);
+            var a = new HashBasedItemList();
+            var b = new HashBasedItemList();
+            var one = stack(2, 7, 628);
+            a.add(one);
+            put.invoke(b, a.findPrecise(one));
+            assert FlatPort.source(a) != 0 && FlatPort.source(b) == 0;
+            var alias = view();
+            alias.addNetworkItems(null, -8, a);
+            alias.addNetworkItems(null, 19, new ItemListIgnoreCrafting<>(b));
+            Object[] expected = alias.getItems(true).toArray();
+            Object[] got = flat(alias).toArray();
+            assert expected.length == 1 && got.length == 1 && got[0] == expected[0];
+        } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
         System.out.println("PASS 250 ordered snapshots, aliases, negative priorities, identity vs value and nested fallback");
     }
 

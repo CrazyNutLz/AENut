@@ -42,6 +42,9 @@ public final class FlatNetwork {
         // Iterating can remove empty entries. Finish exactly once, before
         // invoking any destination, even if it aliases the source.
         StreamSupport.stream(leaf.spliterator(), false).forEach(copy::add);
+        // The iterator may remove empty records. The complete eager copy
+        // remains mandatory, including when source and destination alias.
+        if (copy.size() == capacity && FlatPort.source(leaf) != 0) return copy.stream();
         // With one network, distinct(network identity, stack identity)
         // reduces to reference identity. Value equality is not sufficient.
         ReferenceOpenHashSet<IAEStack> seen = new ReferenceOpenHashSet<>(capacity);

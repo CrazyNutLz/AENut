@@ -212,11 +212,33 @@ public final class ChangeChecks {
         }
     }
 
+    static Object digest(java.util.stream.Stream<?> stream) {
+        return stream.toArray();
+    }
+
+    static void testOwned(int n) {
+        var port = Checks.view();
+        var legacy = Checks.view();
+        Leaf x = new Leaf(n, 0), y = new Leaf(n, 0);
+        // The same data on both paths. Pushing an extra native entry
+        // through addStorage revokes the direct-insertion guarantee.
+        var fake = Checks.stack(998877, 2387, 12);
+        x.items.add(fake);
+        y.items.addStorage(fake);
+        assert FlatPort.source(x.items) != 0;
+        assert FlatPort.source(y.items) == 0;
+        port.addNetworkItems(null, 0, new ItemListIgnoreCrafting<>(x.items));
+        legacy.addNetworkItems(null, 0, new ItemListIgnoreCrafting<>(y.items));
+        bench("owned-port-" + n, 131072/n, () -> digest(Checks.flat(legacy)), () -> digest(Checks.flat(port)));
+        bench("owned-net-" + n, 65536/n, () -> y.fill(true), () -> x.fill(true));
+    }
+
     public static void main(String[] args) {
         patterns();
         shared();
         network();
         if (args.length == 0) return;
+        for (int n : new int[]{256, 4096, 32768}) testOwned(n);
         for (int size : new int[]{64, 8192}) {
             var leaf = new Leaf(size, 0);
             bench("network-" + size, 49152 / size, () -> leaf.fill(false), () -> leaf.fill(true));
