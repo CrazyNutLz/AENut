@@ -2,6 +2,12 @@
 
 独立的服务端 AE2 补丁。配套 [Crucible Nut](https://github.com/CrazyNutLz/Crucible) 和 [GTNut](https://github.com/CrazyNutLz/GTNut)。不分发原始 MOD、游戏文件、存档或运行日志。
 
+## 1.2.0-rc.2
+
+[小组样板处理、结果与限制](验证1.2-RC2.md) · [Crucible Nut 1.8 RC.2 联合验证](https://github.com/CrazyNutLz/Crucible/blob/nut/rc-1.8.0-2/nut/rc18/验证记录-RC2.md) · [GTNut 1.3 RC.1](https://github.com/CrazyNutLz/GTNut/tree/joint/1.8-rc2)
+
+新增可选的 `-Daenut.smallGroups=true`，减少小组样板重建的散列表开销。原生宽组可能变慢。合成测试中网络首次供电与端口调度的次序会影响第一批搬运时刻，详见联合记录。
+
 ## 1.2.0-rc.1
 
 [适用范围、逐项关闭和对照](验证1.2.md) · [Crucible Nut 1.8 联合验证](https://github.com/CrazyNutLz/Crucible/blob/nut/rc-1.8.0-1/nut/rc18/验证记录.md) · [GTNut 1.3](https://github.com/CrazyNutLz/GTNut/tree/rc/1.3.0-1)
