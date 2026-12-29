@@ -41,19 +41,22 @@ public final class FlatNetwork {
     }
 
     private static Stream<IAEStack> snapshot(IItemList<?> leaf) {
-        int capacity = Math.min(65536, leaf.size());
+        int initial = leaf.size();
+        int capacity = Math.min(65536, initial);
         ArrayList<IAEStack> copy = new ArrayList<>(capacity);
-        // A single native leaf with no filters, nesting or external inserts.
-        // Each record has its own identity. No consumer sees this list until
-        // the entire pass succeeds. Reuse it if the normal iterator must prune.
-        if (NATIVE_SNAPSHOT && capacity >= 512 && leaf instanceof FlatPort.Owned
-                && ((FlatPort.Owned) leaf).aenut$copyNative(copy, capacity)) return copy.stream();
-        // Iterating can remove empty entries. Finish exactly once, before
-        // invoking any destination, even if it aliases the source.
+        boolean probe = NATIVE_SNAPSHOT && initial >= 512 && initial <= 65536;
+        if (probe && leaf instanceof FlatPort.Owned
+                && ((FlatPort.Owned) leaf).aenut$copyNative(copy, initial)) return copy.stream();
+
+        // Let the native iterator perform all pruning and wrap handling.
+        // No consumer sees even a prefix until the pass is complete.
         StreamSupport.stream(leaf.spliterator(), false).forEach(copy::add);
-        // The iterator may remove empty records. The complete eager copy
-        // remains mandatory, including when source and destination alias.
         if (copy.size() == capacity && FlatPort.source(leaf) != 0) return copy.stream();
+        // A pruned owned set still provides each surviving identity once.
+        // Only native copies can enter it, and any other insertion permanently
+        // revokes that proof. Confirm the remaining size after all removals.
+        if (probe && copy.size() < initial && FlatPort.source(leaf) != 0
+                && copy.size() == leaf.size()) return copy.stream();
         // With one network, distinct(network identity, stack identity)
         // reduces to reference identity. Value equality is not sufficient.
         ReferenceOpenHashSet<IAEStack> seen = new ReferenceOpenHashSet<>(capacity);

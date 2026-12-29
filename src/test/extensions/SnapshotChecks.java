@@ -65,6 +65,58 @@ public final class SnapshotChecks {
         assert !original.hasNext();
     }
 
+    // Place every synthetic key at the last bucket. A deletion there can
+    // shift a key across the table boundary. The real set iterator must
+    // remove empty records and still visit every live identity exactly once.
+    private static void wrappedCluster(int n, int gap, boolean wrap, boolean foreign, int mode) {
+        int hash = 0;
+        int mask = it.unimi.dsi.fastutil.HashCommon.arraySize(n, 0.75f) - 1;
+        while ((it.unimi.dsi.fastutil.HashCommon.mix(hash) & mask) != mask) ++hash;
+        ChangeChecks.Leaf original = new ChangeChecks.Leaf(0, wrap ? 0 : 1);
+        ChangeChecks.Leaf candidate = new ChangeChecks.Leaf(0, wrap ? 0 : 1);
+        for (ChangeChecks.Leaf leaf : new ChangeChecks.Leaf[]{original, candidate}) {
+            for (int i = 0; i < n; ++i) {
+                var item = Checks.stack(i, hash, 1 + i);
+                if (foreign && i == n - 1) leaf.items.addStorage(item);
+                else leaf.items.add(item);
+                var stored = leaf.items.findPrecise(item);
+                leaf.ids.put(stored, i);
+                if (i % gap == 0) stored.reset();
+            }
+            assert leaf.items.size() == n && leaf.ids.size() == n;
+            assert (FlatPort.source(leaf.items) == 0) == foreign;
+            leaf.record(leaf == candidate, mode);
+            int kept = n - (n + gap - 1) / gap;
+            assert leaf.items.size() == kept && leaf.seen.size() == kept;
+            assert new java.util.HashSet<>(leaf.seen).size() == kept;
+            for (int i : leaf.seen) assert i % gap != 0;
+        }
+        assert original.seen.equals(candidate.seen);
+        var it = original.items.iterator();
+        for (var item : candidate.items) {
+            assert it.hasNext();
+            Checks.same(it.next(), item);
+        }
+        assert !it.hasNext();
+    }
+
+    private static void clusters() {
+        int cases = 0;
+        for (int n : new int[]{511, 512, 768, 769}) {
+            for (int gap : new int[]{1, 3, 31, 997}) {
+                for (boolean wrap : new boolean[]{false, true}) {
+                    for (boolean foreign : new boolean[]{false, true}) {
+                        for (int mode : new int[]{0, 4}) {
+                            wrappedCluster(n, gap, wrap, foreign, mode);
+                            ++cases;
+                        }
+                    }
+                }
+            }
+        }
+        System.out.println("PASS clustered removals=" + cases + " original order, wrap, reentry and revocation");
+    }
+
     public static void main(String[] args) {
         if (!SnapshotChecks.class.desiredAssertionStatus()) throw new AssertionError("enable assertions");
         assert FlatNetwork.NATIVE_SNAPSHOT == Boolean.parseBoolean(args[0]);
@@ -79,6 +131,7 @@ public final class SnapshotChecks {
         MergeRecords nullable = new MergeRecords();
         nullable.add(null);
         assert !nullable.copyNative(copy, 1) && copy.isEmpty();
+        clusters();
         int comparisons = 0;
         for (int n : new int[]{511, 512, 513, 768, 1024, 4096}) {
             for (int seed : new int[]{0, 1, 2, 5}) {
