@@ -1,0 +1,150 @@
+package io.github.crazynutlz.aenut;
+
+import appeng.api.storage.IMENetworkInventory;
+import appeng.api.storage.data.IAEItemStack;
+import appeng.api.storage.data.IItemList;
+import appeng.util.inv.ItemListIgnoreCrafting;
+import appeng.util.item.*;
+import java.io.File;
+import java.nio.file.Files;
+import java.util.*;
+import java.util.stream.Stream;
+
+public final class Checks {
+    static AEItemStack stack(int k, int hash, int amount) {
+        AEItemStack s = new AEItemStack(k, hash);
+        s.setStackSize(amount);
+        s.setCountRequestable(k & 7);
+        s.setCountRequestableCrafts(k % 3);
+        s.setCraftable(k % 11 == 0);
+        s.setUsedPercent((k % 9) / 23f);
+        return s;
+    }
+
+    static void gate(String[] args) throws Exception {
+        String ae = Compatibility.digest(new File(args[0]));
+        String uni = Compatibility.digest(new File(args[1]));
+        String fast = Compatibility.digest(new File(args[2]));
+        Properties properties = new Properties();
+        assert Compatibility.select(true, ae, uni, fast, properties).size() == 3;
+        assert Compatibility.select(false, ae, uni, fast, properties).isEmpty();
+        assert Compatibility.select(true, ae + "0", uni, fast, properties).isEmpty();
+        assert Compatibility.select(true, ae, uni.substring(1), fast, properties).isEmpty();
+        assert Compatibility.select(true, ae, uni, "", properties).isEmpty();
+        var config = Files.createTempDirectory(java.nio.file.Path.of("."), "markers");
+        assert Compatibility.select(true, ae, uni, fast, Compatibility.switches(null, properties)).isEmpty();
+        Files.createFile(config.resolve("aenut-disable-port.flag"));
+        assert Compatibility.select(true, ae, uni, fast, Compatibility.switches(config.toFile(), properties))
+                .equals(List.of("RecordsMixin"));
+        Files.createFile(config.resolve("aenut-disable.flag"));
+        assert Compatibility.select(true, ae, uni, fast, Compatibility.switches(config.toFile(), properties)).isEmpty();
+    }
+
+    static void same(IAEItemStack a, IAEItemStack b) {
+        assert a == null ? b == null : a != b && a.equals(b) && a.getStackSize() == b.getStackSize()
+                && a.isCraftable() == b.isCraftable()
+                && a.getCountRequestable() == b.getCountRequestable()
+                && a.getCountRequestableCrafts() == b.getCountRequestableCrafts()
+                && Float.floatToIntBits(a.getUsedPercent()) == Float.floatToIntBits(b.getUsedPercent());
+    }
+
+    static void edit(IItemList<IAEItemStack> list, IAEItemStack item, int kind) {
+        switch (kind) {
+            case 0 -> list.addStorage(item);
+            case 1 -> list.addRequestable(item);
+            case 2 -> list.addCrafting(item);
+            case 3 -> list.resetStatus();
+            default -> list.add(item);
+        }
+    }
+
+    static void records() throws Exception {
+        var field = HashBasedItemList.class.getDeclaredField("records");
+        field.setAccessible(true);
+        for (int seed = 0; seed < 8; ++seed) {
+            var a = new ControlList();
+            var b = new HashBasedItemList();
+            assert field.get(b) instanceof RecordSet;
+            var rng = new Random(seed);
+            a.add(null); b.add(null);
+            for (int round = 0; round < 10000; ++round) {
+                int k = rng.nextInt(2900);
+                AEItemStack input = stack(k, seed % 2 == 0 ? k % 17 : 374761393 * k, rng.nextInt());
+                if (round % 61 == 0) input.setStackSize(Long.MAX_VALUE);
+                int kind = rng.nextInt(96);
+                edit(a, input, kind);
+                edit(b, input, kind);
+                assert b.findPrecise(input) != input;
+                same(a.findPrecise(input), b.findPrecise(input));
+                if (round < 64 || round % 101 == 0 || round == 9999) {
+                    assert a.size() == b.size() && a.isEmpty() == b.isEmpty();
+                    var i = a.iterator();
+                    var j = b.iterator();
+                    while (i.hasNext()) { assert j.hasNext(); same(i.next(), j.next()); }
+                    assert !j.hasNext();
+                }
+            }
+        }
+        System.out.println("PASS 80000 record operations, collision chains, capacity changes, reset and iteration order");
+    }
+
+    static PrioritizedNetworkItemList<IAEItemStack> view() {
+        return new PrioritizedNetworkItemList<>((IMENetworkInventory<IAEItemStack>) null);
+    }
+
+    static Stream<?> flat(PrioritizedNetworkItemList<?> list) {
+        return ((FlatPort.View) list).aenut$ascending(null);
+    }
+
+    // MeaningfulItemIterator.hasNext removes empty records and can move
+    // keys. Build two independent inputs and name each original reference.
+    static final class Graph {
+        final PrioritizedNetworkItemList<IAEItemStack> list = view();
+        final IdentityHashMap<Object, Integer> names = new IdentityHashMap<>();
+        final List<HashBasedItemList> leaves = new ArrayList<>();
+        Graph(int seed) {
+            Random random = new Random(seed);
+            int[] keys = {Integer.MAX_VALUE, 30, -4096, 0, 10, -10, Integer.MIN_VALUE};
+            var shared = new HashBasedItemList();
+            for (int i = 0; i <= seed % 7; i++) {
+                HashBasedItemList bucket = i == 1 || i == 4 ? shared : new HashBasedItemList();
+                leaves.add(bucket);
+                for (int j = 0; j < 130; j++) {
+                    int k = random.nextInt(255);
+                    var item = stack(k, k % 29, random.nextInt(90));
+                    bucket.add(item);
+                    names.putIfAbsent(bucket.findPrecise(item), names.size());
+                }
+                list.addNetworkItems(null, keys[i], (i & 1) == 0 ? new ItemListIgnoreCrafting<>(bucket) : bucket);
+            }
+        }
+
+        List<Integer> ids(boolean fast, boolean distinct) {
+            Stream<?> items = fast ? flat(list) : list.getItems(true);
+            return (distinct ? items.distinct() : items).map(v -> Objects.requireNonNull(names.get(v))).toList();
+        }
+    }
+
+    static void order() {
+        var empty = view();
+        assert flat(empty) == null;
+        var nested = view();
+        nested.addNetworkItems(null, -1, new HashBasedItemList());
+        nested.addNetworkItems(null, 2, view());
+        assert flat(nested) == null;
+        for (int seed = 0; seed < 250; seed++) {
+            Graph a = new Graph(seed), b = new Graph(seed);
+            assert a.ids(false, false).equals(b.ids(true, false)) : seed;
+            assert a.ids(false, true).equals(b.ids(true, true)) : seed;
+            for (int i = 0; i < a.leaves.size(); i++)
+                assert a.leaves.get(i).size() == b.leaves.get(i).size();
+        }
+        System.out.println("PASS 250 ordered snapshots, aliases, negative priorities, identity vs value and nested fallback");
+    }
+
+    public static void main(String[] args) throws Exception {
+        gate(args);
+        records();
+        order();
+    }
+}
