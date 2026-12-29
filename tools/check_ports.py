@@ -31,7 +31,7 @@ def cell(value, ident, entries):
     return seen
 
 
-def verify(folder: Path, text, cold, elapsed, first_transfer=None):
+def verify(folder: Path, text, cold, elapsed, first_transfer=None, *, endurance=False):
     import ae_check
     require(folder.resolve() == folder and folder.name.startswith("nut-pack-hP")
             and (folder / ".isolated").read_text() == "256" and (folder / ".matrix").read_text() == "restart"
@@ -40,7 +40,11 @@ def verify(folder: Path, text, cold, elapsed, first_transfer=None):
             "require stopped industrial fixture")
     ids = ae_check.registry(folder / "World", False)
     logs = re.findall(r"AENutFill tick=(-?\d+) grids=64 moved=(\d+) min=(\d+) max=(\d+) charge=([\d.E]+) digest=(-?\d+)", text)
-    require([int(row[0]) for row in logs] == ([180, 490, 1310, -1] if cold else [1390, 5300, -1]), "fill checkpoints")
+    require(not (endurance and cold), "unsupported combination")
+    fresh = [1390, 5300, 7200, 14400, 18800, 25000, -1] if endurance else [1390, 5300, -1]
+    require([int(row[0]) for row in logs] == ([180, 490, 1310, -1] if cold else fresh), "fill checkpoints")
+    if endurance:
+        require(len({row[5] for row in logs[2:]}) == 1, "blocked inventory changed")
     # Observe the existing activation phase on separate EMPTY grids.
     # In FILL the transfer begins 140+d ticks later. Never infer the
     # expected phase from the FILL counts being checked.
@@ -51,7 +55,8 @@ def verify(folder: Path, text, cold, elapsed, first_transfer=None):
         now = elapsed + 1 if tick < 0 else tick
         received = [1253376 if cold else min(1253376, (now - first_transfer - 140 - n) * 256) for n in range(64)]
         if not cold:
-            expected = sum(16000000 - idle * (now - 950 - d) - 10 * value for d, value in enumerate(received))
+            expected = sum(max(0, 16000000 - idle * (now - 950 - d) - 10 * value)
+                           for d, value in enumerate(received))
             require(Decimal(row[4]) == expected, "FILL charge at " + str(now))
         require(tuple(map(int, row[1:4])) == (sum(received), min(received), max(received)), "unexpected ME progress")
     signature = hashlib.sha256()
@@ -70,9 +75,9 @@ def verify(folder: Path, text, cold, elapsed, first_transfer=None):
             require(tiles[pos][b"id"] == kind and block == ids.blocks[i] and 0 <= meta <= (8 if not i else 0),
                     "missing FILL block")
         eu = power[b"internalCurrentPower"]
-        require(0 < eu < 16000000, "FILL charge")
+        require(eu == 0 if endurance else 0 < eu < 16000000, "FILL charge")
         if not cold:
-            require(eu == 16000000 - idle * (elapsed + 1 - 950 - d) - 10 * 1253376, "FILL grid energy")
+            require(eu == max(0, 16000000 - idle * (elapsed + 1 - 950 - d) - 10 * 1253376), "FILL grid energy")
         total += eu
         charges.append(eu)
         require(port[b"OPERATION_MODE"] == b"FILL" and port[b"FULLNESS_MODE"] == b"FULL"

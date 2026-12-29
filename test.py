@@ -52,6 +52,12 @@ if __name__ == "__main__":
     deps = dependencies(args)
     with tempfile.TemporaryDirectory(dir=OUT) as folder:
         tmp = Path(folder)
+        libs = args.kit.resolve() / "libraries"
+        gate = [tmp, jar, deps["core"], *[next(libs.rglob(name + ".jar")) for name in
+                ("guava-17.0", "launchwrapper-1.12", "gson-2.14.0", "asm-9.9.1",
+                 "commons-lang3-3.12.0", "jopt-simple-4.5")], deps["mc"]]
+        compile_java(tmp, [SRC / "RemoteVersion.java"], gate, release=17)
+        run(tmp, gate, "io.github.crazynutlz.aenut.test.RemoteVersion")
         cp = weave(tmp, jar, deps, args.kit, "appliedenergistics2", {
             "appeng.util.item.PrioritizedNetworkItemList": "PriorityViewMixin",
             "appeng.tile.storage.TileIOPort": "PortMixin",

@@ -10,6 +10,8 @@ final class PortProbe {
     static final int GRIDS = 64, DRIVES = 8, TYPES = 32, QUANTITY = 24576;
     static final int Y = 218;
     final boolean fresh;
+    boolean plateau, drained;
+    long plateauDigest;
     final AeProbe kit;
     final Class<?> tags = type("net.minecraft.nbt.NBTTagCompound");
     final Class<?> cfg = type("appeng.api.util.IConfigManager");
@@ -140,7 +142,7 @@ final class PortProbe {
             Object power = block(d, 0, kit.powerBlock, false);
             Object drive = block(d, 1, kit.driveBlock, false);
             Object port = block(d, 2, kit.portBlock, false);
-            if (fresh && tick > 0) compareOrder(port);
+            if (fresh && tick > 0 && tick <= 5300) compareOrder(port);
             mode(port, "OPERATION_MODE", "OperationMode", "FILL", false);
             mode(port, "FULLNESS_MODE", "FullnessMode", "FULL", false);
             long[] sums = new long[DRIVES * TYPES];
@@ -165,8 +167,14 @@ final class PortProbe {
             // Fresh: real movement. On restart the first 256k cell has
             // 51 types and 1024 bytes left. 52 types would require 266240
             // bytes. Do not refill, clear or bypass this natural blockage.
-            boolean valid = currentPower > 0 && (energy[d] == 0 || currentPower < energy[d])
-                    && (fresh ? moved > previous[d] : moved == 51L * QUANTITY);
+            boolean valid;
+            if (plateau) {
+                valid = moved == 51L * QUANTITY && currentPower >= 0 && currentPower <= energy[d]
+                        && (drained ? currentPower < 230.46875 : currentPower > 0 && currentPower < energy[d]);
+            } else {
+                valid = currentPower > 0 && (energy[d] == 0 || currentPower < energy[d])
+                        && (fresh ? moved > previous[d] : moved == 51L * QUANTITY);
+            }
             require(cells == 2 && valid, "stalled transfer " + d + " moved=" + moved
                             + " power=" + currentPower + " cells=" + cells);
             previous[d] = moved;
@@ -176,9 +184,11 @@ final class PortProbe {
             total += moved;
             charge += currentPower;
         }
+        if (tick == 7200) plateauDigest = digest;
+        if (plateau) require(plateauDigest == digest, "blocked inventory changed");
         System.out.println("AENutFill tick=" + tick + " grids=" + GRIDS + " moved=" + total + " min=" + min
                 + " max=" + max + " charge=" + charge + " digest=" + digest
-                + " orders=" + (fresh && tick > 0 && Boolean.getBoolean("nut.lab.verifyPort") ? GRIDS : 0));
+                + " orders=" + (fresh && tick > 0 && tick <= 5300 && Boolean.getBoolean("nut.lab.verifyPort") ? GRIDS : 0));
     }
 
     void step(int tick) throws Exception {
@@ -186,7 +196,10 @@ final class PortProbe {
             if (tick >= 820 && tick < 820 + DRIVES) filled[tick - 820] = build(tick - 820);
             if (tick >= 850 && tick < 850 + GRIDS) install(tick - 850);
             if (tick >= 950 && tick < 950 + GRIDS) supply(tick - 950);
-            if (tick == 1390 || tick == 5300) audit(tick);
+            if (tick == 7200) plateau = true;
+            if (tick == 18800) drained = true;
+            if (tick == 1390 || tick == 5300 || tick == 7200 || tick == 14400
+                    || tick == 18800 || tick == 25000) audit(tick);
         } else if (tick == 180 || tick == 490 || tick == 1310) audit(tick);
     }
 }
