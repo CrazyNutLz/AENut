@@ -85,7 +85,7 @@ public final class ChangeChecks {
     }
 
     static void patterns() {
-        for (int n : new int[]{0, 1, 2, 7, 73, 319, 2000}) for (int width : new int[]{1, 2, 7, 32, 256}) {
+        for (int n : new int[]{0, 1, 2, 7, 73, 319, 2000}) for (int width : new int[]{1, 2, 4, 7, 8, 9, 32, 256}) {
             for (boolean collisions : new boolean[]{false, true}) {
                 Pattern[] ps = patterns(n, width, collisions);
                 Control a = control(ps);
@@ -105,7 +105,7 @@ public final class ChangeChecks {
                 for (var p : ps) assert p.items[0].getStackSize() == 100;
             }
         }
-        System.out.println("PASS 70 actual pattern rebuild pairs, input-only, substitute, collision, ties, mediums and snapshots");
+        System.out.println("PASS 112 actual pattern rebuild pairs, input-only, substitute, collision, ties, mediums and snapshots");
     }
 
     static Pattern[] duplicates(int count, int copies) {
@@ -526,6 +526,12 @@ public final class ChangeChecks {
     }
 
     public static void main(String[] args) throws Exception {
+        if (args.length == 1 && args[0].equals("groups")) {
+            assert PatternGroup.SMALL;
+            patterns();
+            shared();
+            return;
+        }
         foreignHead();
         patterns();
         shared();

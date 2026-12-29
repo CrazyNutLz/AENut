@@ -14,7 +14,8 @@ import java.util.function.Function;
 
 /** A rebuild-local output group. The two pinned AE helpers hash a private,
  * final AEItemStack whose definition hash does not depend on priority.
- * Unknown patterns never take the deferred first insertion. */
+ * The equality checks compare only item identity, damage and shared tag
+ * identity. Never do these extra comparisons on an external implementation. */
 public final class PatternGroup extends AbstractSet<Object> {
     private Object first;
     private LinkedHashSet<Object> many;
@@ -25,36 +26,80 @@ public final class PatternGroup extends AbstractSet<Object> {
         return ignored -> new PatternGroup();
     }
 
+    // Only the first native entry is deferred by default. This remains a
+    // local set: the caller always sorts a new, independent ArrayList.
+    static final boolean SMALL = Boolean.getBoolean("aenut.smallGroups");
+    private Object[] tail;
+
+    // Defer the hash table only for AE's two native, immutable keys.
+    private static boolean nativeKey(Object value) {
+        return value != null && (value.getClass() == PatternHelper.class
+                || value.getClass() == UltimatePatternHelper.class);
+    }
+
+    private static boolean same(Object old, Object incoming, int hash) {
+        return old == incoming || (hash == old.hashCode() && incoming.equals(old));
+    }
+
     @Override public boolean add(Object pattern) {
-        if (many == null) {
-            if (first == null && pattern != null && (pattern.getClass() == PatternHelper.class
-                    || pattern.getClass() == UltimatePatternHelper.class)) {
-                pattern.hashCode(); // keep the original failure point for an invalid native pattern
+        if (many != null) return many.add(pattern);
+        if ((first == null || SMALL) && nativeKey(pattern)) {
+            int hash = pattern.hashCode();
+            if (first == null) {
                 first = pattern;
                 return true;
             }
-            // Rehash only the immutable native first key, then run the
-            // original set code for duplicate, conflicting and foreign keys.
-            many = new LinkedHashSet<>();
-            if (first != null) many.add(first);
-            first = null;
+            if (same(first, pattern, hash)) return false;
+            if (tail == null) tail = new Object[7];
+            for (int i = 0; i < tail.length; ++i) {
+                Object old = tail[i];
+                if (old == null) {
+                    tail[i] = pattern;
+                    return true;
+                }
+                if (same(old, pattern, hash)) return false;
+            }
         }
+        // Restore insertion order before the first foreign or overflow key.
+        // Never call foreign equals/hashCode out of the ordinary set path.
+        many = new LinkedHashSet<>();
+        if (first != null) many.add(first);
+        if (tail != null) {
+            for (Object item : tail) {
+                if (item == null) break;
+                many.add(item);
+            }
+        }
+        first = null;
+        tail = null;
         return many.add(pattern);
     }
 
     @Override public int size() {
-        return many != null ? many.size() : first == null ? 0 : 1;
+        if (many != null) return many.size();
+        if (tail == null) return first == null ? 0 : 1;
+        int n = 0;
+        while (n < tail.length && tail[n] != null) n++;
+        return n + 1;
     }
 
     @Override public Iterator<Object> iterator() {
-        return many != null ? many.iterator() : first == null
-                ? Collections.emptyIterator() : Collections.singleton(first).iterator();
+        if (many != null) return many.iterator();
+        if (tail != null) return Collections.unmodifiableList(ordered(this)).iterator();
+        return first == null ? Collections.emptyIterator() : Collections.singleton(first).iterator();
     }
 
-    public static ArrayList<?> ordered(Collection<?> source) {
+    public static ArrayList<Object> ordered(Collection<?> source) {
         if (source instanceof PatternGroup) {
             PatternGroup group = (PatternGroup) source;
             if (group.many != null) return new ArrayList<>(group.many);
+            if (group.tail != null) {
+                int n = group.size();
+                ArrayList<Object> result = new ArrayList<>(n);
+                result.add(group.first);
+                for (int i = 0; i < n - 1; ++i) result.add(group.tail[i]);
+                return result;
+            }
             ArrayList<Object> result = new ArrayList<>(1);
             if (group.first != null) result.add(group.first);
             return result;

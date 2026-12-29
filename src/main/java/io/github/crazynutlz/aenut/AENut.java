@@ -32,7 +32,9 @@ public final class AENut implements ILateMixinLoader {
             List<String> mixins = Compatibility.select(true, ae, uni, fast, settings);
             System.out.println("[AENut] " + AENutMod.VERSION + " AE=" + mod.getVersion()
                     + " knownAE=" + Compatibility.AE.equals(ae) + " knownLoader=" + Compatibility.UNI.equals(uni)
-                    + " knownFastutil=" + Compatibility.FASTUTIL.equals(fast) + " selected=" + mixins);
+                    + " knownFastutil=" + Compatibility.FASTUTIL.equals(fast)
+                    + " smallGroups=" + (mixins.contains("PatternGroupsMixin") && Boolean.getBoolean("aenut.smallGroups"))
+                    + " selected=" + mixins);
             return mixins;
         } catch (Exception | LinkageError e) {
             return off("discovery failed " + e.getClass().getSimpleName());

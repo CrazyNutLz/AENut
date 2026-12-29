@@ -11,8 +11,8 @@ from build import ROOT, OUT, PKG, parser, build, compile_java, dependencies
 SRC = ROOT / "src/test/extensions"
 
 
-def run(tmp, cp, name, *args):
-    subprocess.run(["java", "-ea", "-Xmx512m", "-XX:ActiveProcessorCount=2", "-cp",
+def run(tmp, cp, name, *args, flags=()):
+    subprocess.run(["java", "-ea", "-Xmx512m", "-XX:ActiveProcessorCount=2", *flags, "-cp",
                     os.pathsep.join(map(str, cp)), name, *map(str, args)], cwd=tmp, check=True)
 
 
@@ -97,8 +97,13 @@ if __name__ == "__main__":
             "appeng.util.item.NetworkItemList": ("NetworkSnapshotMixin", "NetworkGraphMixin", "PortFilterMixin"),
             "appeng.util.inv.ItemListIgnoreCrafting": "WrappedListMixin"}, guava=guava)
         run(tmp, cp, "Projection", deps["appliedenergistics2"])
-        compile_java(tmp, [SRC / "Checks.java", SRC / "ChangeChecks.java", SRC / "PriorityChecks.java", SRC / "PatternHelper.java"], cp, release=17)
+        compile_java(tmp, [SRC / "Checks.java", SRC / "ChangeChecks.java", SRC / "PriorityChecks.java",
+                           SRC / "PatternHelper.java", SRC / "UltimatePatternHelper.java", SRC / "GroupChecks.java"],
+                     cp, release=17)
+        for mode in ("false", "true"):
+            run(tmp, cp, "io.github.crazynutlz.aenut.GroupChecks", mode, flags=["-Daenut.smallGroups=" + mode])
         run(tmp, cp, "io.github.crazynutlz.aenut.Checks", deps["appliedenergistics2"], deps["uni"], deps["fastutil"],
             *(["bench"] if args.bench else []))
         run(tmp, cp, "io.github.crazynutlz.aenut.PriorityChecks", *(["bench"] if args.bench else []))
+        run(tmp, cp, "io.github.crazynutlz.aenut.ChangeChecks", "groups", flags=["-Daenut.smallGroups=true"])
         run(tmp, cp, "io.github.crazynutlz.aenut.ChangeChecks", *(["bench"] if args.bench else []))
