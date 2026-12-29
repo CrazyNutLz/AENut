@@ -11,7 +11,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "build"
 PKG = "io/github/crazynutlz/aenut"
-VERSION, = re.findall(r'public static final String VERSION = "(1\.1\.0-(?:dev|rc)\.[1-9]\d*)";',
+VERSION, = re.findall(r'public static final String VERSION = "(1\.2\.0-(?:dev|rc)\.[1-9]\d*)";',
                       (ROOT / "src/main/java" / PKG / "AENutMod.java").read_text("utf-8"))
 DEPS = {
     "uni": ("mods/+unimixins-all-1.7.10-0.3.1.jar", "ad0ea4f92daf7bf7ec5c10e16258425e47929126954aea5d80df69ce26cd7318"),

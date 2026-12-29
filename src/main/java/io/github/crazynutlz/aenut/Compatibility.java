@@ -67,6 +67,7 @@ public final class Compatibility {
         disableIfPresent(config, effective, "port", "aenut-disable-port.flag");
         disableIfPresent(config, effective, "network", "aenut-disable-network.flag");
         disableIfPresent(config, effective, "patterns", "aenut-disable-patterns.flag");
+        disableIfPresent(config, effective, "records", "aenut-disable-records.flag");
         return effective;
     }
 
@@ -90,6 +91,7 @@ public final class Compatibility {
         if (port || network) result.add("WrappedListMixin");
         if (network) result.add("NetworkSnapshotMixin");
         if (enabled(settings, "patterns")) result.add("PatternGroupsMixin");
+        if (enabled(settings, "records")) result.add("RecordMergeMixin");
         if (port) {
             result.add("PriorityViewMixin");
             result.add("PortMixin");

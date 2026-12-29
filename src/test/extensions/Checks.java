@@ -26,13 +26,15 @@ public final class Checks {
         String uni = Compatibility.digest(new File(args[1]));
         String fast = Compatibility.digest(new File(args[2]));
         Properties properties = new Properties();
-        assert Compatibility.select(true, ae, uni, fast, properties).size() == 5;
+        assert Compatibility.select(true, ae, uni, fast, properties).size() == 6;
         assert Compatibility.select(false, ae, uni, fast, properties).isEmpty();
         assert Compatibility.select(true, ae + "0", uni, fast, properties).isEmpty();
         assert Compatibility.select(true, ae, uni.substring(1), fast, properties).isEmpty();
         assert Compatibility.select(true, ae, uni, "", properties).isEmpty();
         var config = Files.createTempDirectory(java.nio.file.Path.of("."), "markers");
         assert Compatibility.select(true, ae, uni, fast, Compatibility.switches(null, properties)).isEmpty();
+        Files.createFile(config.resolve("aenut-disable-records.flag"));
+        assert Compatibility.select(true, ae, uni, fast, Compatibility.switches(config.toFile(), properties)).size() == 5;
         Files.createFile(config.resolve("aenut-disable-port.flag"));
         assert Compatibility.select(true, ae, uni, fast, Compatibility.switches(config.toFile(), properties))
                 .equals(List.of("WrappedListMixin", "NetworkSnapshotMixin", "PatternGroupsMixin"));
@@ -65,6 +67,15 @@ public final class Checks {
     }
 
     static void records() throws Exception {
+        var field = HashBasedItemList.class.getDeclaredField("records");
+        field.setAccessible(true);
+        assert field.get(new HashBasedItemList()) instanceof MergeRecords;
+        // A non-native occupant may have side effects on the second probe.
+        // Exercise refusal without ever invoking foreign equality here.
+        MergeRecords mixed = new MergeRecords();
+        foreign(mixed);
+        assert !mixed.merge(stack(1, 7, 1), true) && mixed.size() == 1;
+        assert !mixed.merge(null, false);
         for (int seed = 0; seed < 8; ++seed) {
             var a = new ControlList();
             var b = new HashBasedItemList();
@@ -89,6 +100,36 @@ public final class Checks {
             }
         }
         System.out.println("PASS 80000 record operations, collision chains, capacity changes, reset and iteration order");
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    static void foreign(Set table) {
+        table.add(new Object() {
+            @Override public int hashCode() { return 7; }
+            @Override public boolean equals(Object o) { throw new AssertionError("foreign equality"); }
+        });
+    }
+
+    static Object rebuild(boolean candidate, AEItemStack[] input, boolean craft) {
+        IItemList<IAEItemStack> dest = candidate ? new HashBasedItemList() : new ControlList();
+        if (craft) for (var item : input) dest.addCrafting(item);
+        else for (var item : input) dest.add(item);
+        return dest;
+    }
+
+    static void costs() {
+        for (int n : new int[]{128, 8192}) {
+            for (int fanIn : new int[]{1, 8}) {
+                var input = new AEItemStack[n];
+                var random = new Random(53L);
+                int[] hashes = random.ints(n / fanIn).toArray();
+                for (int i = 0; i < n; ++i) input[i] = stack(i % hashes.length, hashes[i % hashes.length], i + 1);
+                for (boolean craft : new boolean[]{false, true}) {
+                    ChangeChecks.bench("records-" + n + "-" + fanIn + "-" + craft, 131072 / n,
+                            () -> rebuild(false, input, craft), () -> rebuild(true, input, craft));
+                }
+            }
+        }
     }
 
     static PrioritizedNetworkItemList<IAEItemStack> view() {
@@ -158,6 +199,7 @@ public final class Checks {
     public static void main(String[] args) throws Exception {
         gate(args);
         records();
+        if (args.length > 3) costs();
         order();
     }
 }

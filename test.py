@@ -84,9 +84,11 @@ if __name__ == "__main__":
             "appeng.util.item.PrioritizedNetworkItemList": "PriorityViewMixin",
             "appeng.tile.storage.TileIOPort": "PortMixin",
             "appeng.me.cache.CraftingGridCache": "PatternGroupsMixin",
+            "appeng.util.item.HashBasedItemList": "RecordMergeMixin",
             "appeng.util.item.NetworkItemList": "NetworkSnapshotMixin",
             "appeng.util.inv.ItemListIgnoreCrafting": "WrappedListMixin"})
         run(tmp, cp, "Projection", deps["appliedenergistics2"])
         compile_java(tmp, [SRC / "Checks.java", SRC / "ChangeChecks.java", SRC / "PatternHelper.java"], cp, release=17)
-        run(tmp, cp, "io.github.crazynutlz.aenut.Checks", deps["appliedenergistics2"], deps["uni"], deps["fastutil"])
+        run(tmp, cp, "io.github.crazynutlz.aenut.Checks", deps["appliedenergistics2"], deps["uni"], deps["fastutil"],
+            *(["bench"] if args.bench else []))
         run(tmp, cp, "io.github.crazynutlz.aenut.ChangeChecks", *(["bench"] if args.bench else []))
