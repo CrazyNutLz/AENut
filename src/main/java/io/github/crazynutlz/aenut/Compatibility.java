@@ -64,6 +64,7 @@ public final class Compatibility {
         }
         Path config = configDir.toPath();
         disableIfPresent(config, effective, "enabled", "aenut-disable.flag");
+        disableIfPresent(config, effective, "priorityGraph", "aenut-disable-priority-graph.flag");
         disableIfPresent(config, effective, "port", "aenut-disable-port.flag");
         disableIfPresent(config, effective, "network", "aenut-disable-network.flag");
         disableIfPresent(config, effective, "patterns", "aenut-disable-patterns.flag");
@@ -105,6 +106,7 @@ public final class Compatibility {
         }
         if (enabled(settings, "rebuild")) result.add("RebuildListsMixin");
         if (port) {
+            if (enabled(settings, "priorityGraph")) result.add("PortFilterMixin");
             result.add("PriorityViewMixin");
             result.add("PortMixin");
         }

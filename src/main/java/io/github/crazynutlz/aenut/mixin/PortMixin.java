@@ -3,6 +3,7 @@ package io.github.crazynutlz.aenut.mixin;
 import appeng.me.storage.NetworkInventoryHandler;
 import appeng.util.item.PrioritizedNetworkItemList;
 import io.github.crazynutlz.aenut.FlatPort;
+import io.github.crazynutlz.aenut.PriorityGraph;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
@@ -20,6 +21,9 @@ public abstract class PortMixin {
             if (network != null && network.getClass() == NetworkInventoryHandler.class) {
                 Stream<?> result = ((FlatPort.View) view).aenut$ascending(network);
                 if (result != null) return result;
+                if (view instanceof PriorityGraph.Filter && view instanceof PriorityGraph.Branch
+                        && ((PriorityGraph.Branch) view).aenut$hasPeers(network))
+                    return PriorityGraph.ascending((PriorityGraph.Branch) view, network);
             }
         }
         return view.getItems(ascending);

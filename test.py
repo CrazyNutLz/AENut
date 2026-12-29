@@ -90,10 +90,11 @@ if __name__ == "__main__":
             cache: ("PatternGroupsMixin", "RebuildListsMixin"),
             "appeng.util.item.ItemList": "FirstRecordMixin",
             "appeng.util.item.HashBasedItemList": ("RecordMergeMixin", "OwnedRecordMixin"),
-            "appeng.util.item.NetworkItemList": ("NetworkSnapshotMixin", "NetworkGraphMixin"),
+            "appeng.util.item.NetworkItemList": ("NetworkSnapshotMixin", "NetworkGraphMixin", "PortFilterMixin"),
             "appeng.util.inv.ItemListIgnoreCrafting": "WrappedListMixin"})
         run(tmp, cp, "Projection", deps["appliedenergistics2"])
-        compile_java(tmp, [SRC / "Checks.java", SRC / "ChangeChecks.java", SRC / "PatternHelper.java"], cp, release=17)
+        compile_java(tmp, [SRC / "Checks.java", SRC / "ChangeChecks.java", SRC / "PriorityChecks.java", SRC / "PatternHelper.java"], cp, release=17)
         run(tmp, cp, "io.github.crazynutlz.aenut.Checks", deps["appliedenergistics2"], deps["uni"], deps["fastutil"],
             *(["bench"] if args.bench else []))
+        run(tmp, cp, "io.github.crazynutlz.aenut.PriorityChecks", *(["bench"] if args.bench else []))
         run(tmp, cp, "io.github.crazynutlz.aenut.ChangeChecks", *(["bench"] if args.bench else []))
