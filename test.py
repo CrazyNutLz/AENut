@@ -66,7 +66,9 @@ def weave(tmp, jar, deps, kit, mod, targets, layer="base"):
     return cp
 
 if __name__ == "__main__":
-    args = parser().parse_args()
+    options = parser()
+    options.add_argument("--bench", action="store_true", help="optional paired method timings, not server MSPT")
+    args = options.parse_args()
     jar = build(args)
     deps = dependencies(args)
     with tempfile.TemporaryDirectory(dir=OUT) as folder:
@@ -81,7 +83,10 @@ if __name__ == "__main__":
         cp = weave(tmp, jar, deps, args.kit, "appliedenergistics2", {
             "appeng.util.item.PrioritizedNetworkItemList": "PriorityViewMixin",
             "appeng.tile.storage.TileIOPort": "PortMixin",
+            "appeng.me.cache.CraftingGridCache": "PatternGroupsMixin",
+            "appeng.util.item.NetworkItemList": "NetworkSnapshotMixin",
             "appeng.util.inv.ItemListIgnoreCrafting": "WrappedListMixin"})
         run(tmp, cp, "Projection", deps["appliedenergistics2"])
-        compile_java(tmp, [SRC / "Checks.java"], cp, release=17)
+        compile_java(tmp, [SRC / "Checks.java", SRC / "ChangeChecks.java", SRC / "PatternHelper.java"], cp, release=17)
         run(tmp, cp, "io.github.crazynutlz.aenut.Checks", deps["appliedenergistics2"], deps["uni"], deps["fastutil"])
+        run(tmp, cp, "io.github.crazynutlz.aenut.ChangeChecks", *(["bench"] if args.bench else []))

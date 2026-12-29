@@ -65,6 +65,8 @@ public final class Compatibility {
         Path config = configDir.toPath();
         disableIfPresent(config, effective, "enabled", "aenut-disable.flag");
         disableIfPresent(config, effective, "port", "aenut-disable-port.flag");
+        disableIfPresent(config, effective, "network", "aenut-disable-network.flag");
+        disableIfPresent(config, effective, "patterns", "aenut-disable-patterns.flag");
         return effective;
     }
 
@@ -83,8 +85,12 @@ public final class Compatibility {
                 || !"21".equals(System.getProperty("java.specification.version"))
                 || !enabled(settings, "enabled")) return Collections.emptyList();
         List<String> result = new ArrayList<>();
-        if (enabled(settings, "port")) {
-            result.add("WrappedListMixin");
+        boolean port = enabled(settings, "port");
+        boolean network = enabled(settings, "network");
+        if (port || network) result.add("WrappedListMixin");
+        if (network) result.add("NetworkSnapshotMixin");
+        if (enabled(settings, "patterns")) result.add("PatternGroupsMixin");
+        if (port) {
             result.add("PriorityViewMixin");
             result.add("PortMixin");
         }

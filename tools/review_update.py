@@ -8,7 +8,8 @@ import zipfile
 TARGETS = {
     "ae": ("f66e1d5db3496a209f48e6264c566264c50b0f00f071e2a29efc93611696dbea", (
         "appeng/tile/storage/TileIOPort", "appeng/util/item/PrioritizedNetworkItemList",
-        "appeng/util/item/NetworkItemList", "appeng/util/inv/ItemListIgnoreCrafting",
+        "appeng/helpers/PatternHelper", "appeng/helpers/UltimatePatternHelper",
+        "appeng/me/cache/CraftingGridCache", "appeng/util/item/NetworkItemList", "appeng/util/inv/ItemListIgnoreCrafting",
         "appeng/util/item/HashBasedItemList", "appeng/util/item/MeaningfulItemIterator",
         "appeng/util/item/AEItemDef", "appeng/util/item/AEItemStack",
         "appeng/me/storage/NetworkInventoryHandler", "appeng/api/storage/")),

@@ -26,7 +26,7 @@ public final class Checks {
         String uni = Compatibility.digest(new File(args[1]));
         String fast = Compatibility.digest(new File(args[2]));
         Properties properties = new Properties();
-        assert Compatibility.select(true, ae, uni, fast, properties).size() == 3;
+        assert Compatibility.select(true, ae, uni, fast, properties).size() == 5;
         assert Compatibility.select(false, ae, uni, fast, properties).isEmpty();
         assert Compatibility.select(true, ae + "0", uni, fast, properties).isEmpty();
         assert Compatibility.select(true, ae, uni.substring(1), fast, properties).isEmpty();
@@ -34,6 +34,12 @@ public final class Checks {
         var config = Files.createTempDirectory(java.nio.file.Path.of("."), "markers");
         assert Compatibility.select(true, ae, uni, fast, Compatibility.switches(null, properties)).isEmpty();
         Files.createFile(config.resolve("aenut-disable-port.flag"));
+        assert Compatibility.select(true, ae, uni, fast, Compatibility.switches(config.toFile(), properties))
+                .equals(List.of("WrappedListMixin", "NetworkSnapshotMixin", "PatternGroupsMixin"));
+        Files.createFile(config.resolve("aenut-disable-network.flag"));
+        assert Compatibility.select(true, ae, uni, fast, Compatibility.switches(config.toFile(), properties))
+                .equals(List.of("PatternGroupsMixin"));
+        Files.createFile(config.resolve("aenut-disable-patterns.flag"));
         assert Compatibility.select(true, ae, uni, fast, Compatibility.switches(config.toFile(), properties))
                 .isEmpty();
         Files.createFile(config.resolve("aenut-disable.flag"));

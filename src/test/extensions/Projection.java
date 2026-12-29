@@ -40,6 +40,63 @@ public final class Projection {
         Set<String> names = Set.of(methods);
         c.methods.removeIf(m -> !names.contains(m.name));
     }
+    // Retain the two exact grouping methods and their invokedynamic
+    // factories in both the unmodified and the transformed class. Provide
+    // only the fields they touch, without booting FML or creating a world.
+    static void groups(byte[] bytes, String target) throws Exception {
+        ClassNode raw = new ClassNode(), c = new ClassNode();
+        new ClassReader(bytes).accept(raw, 0);
+        raw.accept(new ClassRemapper(c, new SimpleRemapper(raw.name, "fixture/" + target)));
+        c.signature = null;
+        c.interfaces.clear();
+        c.innerClasses.clear();
+        c.nestMembers = null;
+        c.fields.removeIf(f -> !Set.of("craftingMethods", "craftableItems", "craftableItemsLegacy",
+                "craftableItemsSnapshot", "craftableItemSubstitutes", "inputOnlyPatterns").contains(f.name));
+        c.methods.removeIf(m -> !m.name.equals("setPatternsFromCraftingMethods") && !m.name.equals("addCraftingOption")
+                && !m.name.startsWith("lambda$setPatternsFromCraftingMethods$") && !m.name.contains("aenut$"));
+        for (MethodNode m : c.methods) if (m.name.equals("setPatternsFromCraftingMethods")) m.access = ACC_PUBLIC;
+        MethodVisitor m = ctor(c, "()V");
+        for (FieldNode f : c.fields) {
+            f.access = ACC_PUBLIC;
+            if (f.name.equals("craftableItemsSnapshot")) continue;
+            String impl = f.name.equals("craftableItemSubstitutes") ? P + "OreListMultiMap" : "java/util/HashMap";
+            m.visitVarInsn(ALOAD, 0);
+            m.visitTypeInsn(NEW, impl);
+            m.visitInsn(DUP);
+            m.visitMethodInsn(INVOKESPECIAL, impl, "<init>", "()V", false);
+            m.visitFieldInsn(PUTFIELD, c.name, f.name, f.desc);
+        }
+        finish(m);
+        write(c);
+    }
+
+    static void crafting(ZipFile z) throws Exception {
+        String path = "appeng/me/cache/CraftingGridCache.class";
+        ClassNode details = load(z, "api/networking/crafting/ICraftingPatternDetails");
+        keep(details, "isInputOnly", "getInputOnlyUuid", "getCondensedAEOutputs", "canBeSubstitute", "getPriority");
+        for (MethodNode m : details.methods) {
+            m.access = ACC_PUBLIC | ACC_ABSTRACT;
+            m.instructions.clear();
+            m.localVariables = null;
+            m.tryCatchBlocks.clear();
+        }
+        write(details);
+        ClassNode platform = new ClassNode();
+        platform.visit(V1_8, ACC_PUBLIC, "appeng/util/Platform", null, "java/lang/Object", null);
+        MethodVisitor m = platform.visitMethod(ACC_PUBLIC | ACC_STATIC, "stackConvert",
+                "(Lappeng/api/storage/data/IAEStack;)Lappeng/api/storage/data/IAEItemStack;", null, null);
+        m.visitCode();
+        m.visitVarInsn(ALOAD, 0);
+        m.visitTypeInsn(CHECKCAST, "appeng/api/storage/data/IAEItemStack");
+        m.visitInsn(ARETURN);
+        m.visitMaxs(0, 0);
+        m.visitEnd();
+        write(platform);
+        groups(z.getInputStream(z.getEntry(path)).readAllBytes(), "Control");
+        groups(Files.readAllBytes(Path.of(path)), "Candidate");
+    }
+
     public static void main(String[] args) throws Exception {
         try (ZipFile z = new ZipFile(args[0])) {
             for (String s : new String[]{"net/minecraft/nbt/NBTBase", "net/minecraft/nbt/NBTTagCompound", "net/minecraft/item/Item",
@@ -64,7 +121,7 @@ public final class Projection {
                     "setCountRequestableCrafts", "getUsedPercent", "setUsedPercent", "reset", "isMeaningful");
             write(stack);
             ClassNode def = load(z, "AEItemDef");
-            keep(def, "getItemID", "getDisplayDamage", "equals", "getItem", "getDamageValue", "getTagCompound", "getMyHash");
+            keep(def, "getItemID", "getDisplayDamage", "equals", "getItem", "getDamageValue", "getTagCompound", "getMyHash", "getIsOre");
             MethodVisitor m = ctor(def, "(II)V");
             for (int i = 1; i <= 2; ++i) {
                 m.visitVarInsn(ALOAD, 0);
@@ -86,6 +143,7 @@ public final class Projection {
             m.visitFieldInsn(PUTFIELD, item.name, "def", "L" + def.name + ";");
             finish(m);
             write(item);
+            crafting(z);
         }
     }
 }
