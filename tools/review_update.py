@@ -13,6 +13,7 @@ TARGETS = {
         "appeng/util/item/AEItemDef", "appeng/util/item/AEItemStack",
         "appeng/me/storage/NetworkInventoryHandler", "appeng/api/storage/")),
     "fastutil": ("9094ae67d01d0ad246f886f11ad557fc2e79c72cbf3feed83e1512a8ae90a74a", (
+        "it/unimi/dsi/fastutil/objects/ObjectOpenHashSet",
         "it/unimi/dsi/fastutil/objects/ReferenceOpenHashSet", "it/unimi/dsi/fastutil/HashCommon")),
     "loader": ("ad0ea4f92daf7bf7ec5c10e16258425e47929126954aea5d80df69ce26cd7318", (
         "com/gtnewhorizon/gtnhmixins/", "org/spongepowered/asm/mixin/")),

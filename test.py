@@ -16,6 +16,25 @@ def run(tmp, cp, name, *args):
                     os.pathsep.join(map(str, cp)), name, *map(str, args)], cwd=tmp, check=True)
 
 
+def check_fastutil(tmp, jar, library):
+    # These partial classpath fixtures exist only inside the test directory.
+    # The source dependency remains read-only, and no fixture is packaged.
+    target = "io.github.crazynutlz.aenut.FastutilOrigins"
+    base = [tmp, jar]
+    compile_java(tmp, [SRC / "FastutilOrigins.java"], [*base, library], release=17)
+    run(tmp, [*base, library], target, "original")
+    names = ("objects/ReferenceOpenHashSet", "HashCommon", "objects/ObjectOpenHashSet")
+    with zipfile.ZipFile(library) as dependency:
+        groups = [(name,) for name in names] + [names]
+        for i, subset in enumerate(groups):
+            staged = tmp / ("origins-" + str(i) + ".jar")
+            with zipfile.ZipFile(staged, "x") as fixture:
+                for name in subset:
+                    path = "it/unimi/dsi/fastutil/" + name + ".class"
+                    fixture.writestr(path, dependency.read(path))
+            run(tmp, [*base, staged, library], target, "split" if len(subset) == 1 else "repacked")
+
+
 def weave(tmp, jar, deps, kit, mod, targets, layer="base"):
     libs = kit.resolve() / "libraries"
 
@@ -58,6 +77,7 @@ if __name__ == "__main__":
                  "commons-lang3-3.12.0", "jopt-simple-4.5")], deps["mc"]]
         compile_java(tmp, [SRC / "RemoteVersion.java"], gate, release=17)
         run(tmp, gate, "io.github.crazynutlz.aenut.test.RemoteVersion")
+        check_fastutil(tmp, jar, deps["fastutil"])
         cp = weave(tmp, jar, deps, args.kit, "appliedenergistics2", {
             "appeng.util.item.PrioritizedNetworkItemList": "PriorityViewMixin",
             "appeng.tile.storage.TileIOPort": "PortMixin",

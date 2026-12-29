@@ -2,7 +2,7 @@
 
 独立的服务端 AE2 补丁。配套 [Crucible Nut](https://github.com/CrazyNutLz/Crucible) 和 [GTNut](https://github.com/CrazyNutLz/GTNut)。不分发原始 MOD、游戏文件、存档或运行日志。
 
-## 1.0.0-rc.1
+## 1.0.0-rc.2
 
 针对 ME IO 端口从网络填入存储元件时的优先级枚举。限定为一个原生网络、已识别的原生物品列表及其忽略合成标记的原生包装。原逻辑为每项构造路径并排序。在这样的扁平结构上，每条路径只有一个整数。按相同顺序对优先级桶排序后顺序收集快照，以引用身份去重，保留端口自身第二次按值去重以及所有后续 IO。没有跨刻缓存、异步访问或修改库存实现。
 
@@ -15,7 +15,7 @@
 | UniMixins | 0.3.1 |
 | fastutil | 8.5.18 |
 
-运行时校验三个依赖的完整文件 SHA-256。版本字符串相同也可能因文件变化停用。成功时启动输出含 `knownAE=true knownLoader=true knownFastutil=true` 和 `WrappedListMixin, PriorityViewMixin, PortMixin`。这说明选择了注入项，不能证明特定网络已命中。兼容性、试验结果与剩余风险见[验证说明](验证说明.md)。
+运行时校验三个依赖的完整文件 SHA-256。RC.2 同时要求引用集合、哈希工具和原哨兵类的资源指向同一份 fastutil JAR。分散到多个 JAR 或重新打包时停用。版本字符串相同也可能因文件变化停用。成功时启动输出含 `knownAE=true knownLoader=true knownFastutil=true` 和 `WrappedListMixin, PriorityViewMixin, PortMixin`。这说明选择了注入项，不能证明特定网络已命中。兼容性、试验结果与剩余风险见[验证说明](验证说明.md)。
 
 ### 停用和更新
 

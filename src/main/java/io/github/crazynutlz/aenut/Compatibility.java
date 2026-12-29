@@ -44,6 +44,16 @@ public final class Compatibility {
         return "file".equals(source.getScheme()) && source.getAuthority() == null ? new File(source) : null;
     }
 
+    // Check the identity set used by FlatPort, its hash helper and the
+    // original loader sentinel. A split package must not inherit the
+    // sentinel's allowlist result. Read the shared JAR only once.
+    static String fastutilDigest() throws Exception {
+        File source = archiveOf(it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet.class);
+        if (source == null || !source.equals(archiveOf(it.unimi.dsi.fastutil.HashCommon.class))
+                || !source.equals(archiveOf(it.unimi.dsi.fastutil.objects.ObjectOpenHashSet.class))) return "";
+        return digest(source);
+    }
+
     // The reviewed core launcher need not accept additional JVM options.
     // Optional marker files have no contents. Discovery never creates them.
     static Properties switches(File configDir, Properties jvm) {

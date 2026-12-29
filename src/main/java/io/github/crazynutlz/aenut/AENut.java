@@ -28,7 +28,7 @@ public final class AENut implements ILateMixinLoader {
             if (mod == null) return off("target unavailable");
             String ae = Compatibility.digest(mod.getSource());
             String uni = Compatibility.digest(Compatibility.archiveOf(ILateMixinLoader.class));
-            String fast = Compatibility.digest(Compatibility.archiveOf(it.unimi.dsi.fastutil.objects.ObjectOpenHashSet.class));
+            String fast = Compatibility.fastutilDigest();
             List<String> mixins = Compatibility.select(true, ae, uni, fast, settings);
             System.out.println("[AENut] " + AENutMod.VERSION + " AE=" + mod.getVersion()
                     + " knownAE=" + Compatibility.AE.equals(ae) + " knownLoader=" + Compatibility.UNI.equals(uni)
