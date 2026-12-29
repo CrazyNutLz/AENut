@@ -33,6 +33,8 @@ public final class AENut implements ILateMixinLoader {
             System.out.println("[AENut] " + AENutMod.VERSION + " AE=" + mod.getVersion()
                     + " knownAE=" + Compatibility.AE.equals(ae) + " knownLoader=" + Compatibility.UNI.equals(uni)
                     + " knownFastutil=" + Compatibility.FASTUTIL.equals(fast)
+                    + " nativeSnapshot=" + (mixins.contains("NetworkSnapshotMixin")
+                    && mixins.contains("OwnedRecordMixin") && Boolean.getBoolean("aenut.nativeSnapshot"))
                     + " smallGroups=" + (mixins.contains("PatternGroupsMixin") && Boolean.getBoolean("aenut.smallGroups"))
                     + " selected=" + mixins);
             return mixins;

@@ -1,6 +1,7 @@
 package io.github.crazynutlz.aenut.mixin;
 
 import appeng.api.storage.data.IAEItemStack;
+import appeng.api.storage.data.IAEStack;
 import io.github.crazynutlz.aenut.FlatPort;
 import io.github.crazynutlz.aenut.MergeRecords;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
@@ -11,6 +12,8 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import java.util.ArrayList;
 
 /** In the reviewed class every insertion outside MergeRecords goes through
  * putItemRecord. Revoke the proof before any such operation, even if it
@@ -24,6 +27,11 @@ public abstract class OwnedRecordMixin implements FlatPort.Owned {
             at = @At("HEAD"), require = 1, allow = 1, remap = false)
     private void aenut$otherInsert(IAEItemStack stack, CallbackInfo ci) {
         aenut$untrusted = true;
+    }
+
+    @Override public boolean aenut$copyNative(ArrayList<IAEStack> target, int length) {
+        return !aenut$untrusted && records instanceof MergeRecords
+                && ((MergeRecords) records).copyNative(target, length);
     }
 
     @Override public int aenut$source() {

@@ -18,6 +18,8 @@ import java.util.stream.StreamSupport;
 /** Only for the immediate getItems().forEach(out::add) in buildFinalItemList.
  * Only the single native leaf can take the flat shortcut. */
 public final class FlatNetwork {
+    static final boolean NATIVE_SNAPSHOT = Boolean.getBoolean("aenut.nativeSnapshot");
+
     private FlatNetwork() {}
 
     public static Stream<?> items(NetworkItemList<?> view, Object root, Map<?, IItemList<?>> leaves, List<?> filters) {
@@ -40,7 +42,12 @@ public final class FlatNetwork {
 
     private static Stream<IAEStack> snapshot(IItemList<?> leaf) {
         int capacity = Math.min(65536, leaf.size());
-        List<IAEStack> copy = new ArrayList<>(capacity);
+        ArrayList<IAEStack> copy = new ArrayList<>(capacity);
+        // A single native leaf with no filters, nesting or external inserts.
+        // Each record has its own identity. No consumer sees this list until
+        // the entire pass succeeds. Reuse it if the normal iterator must prune.
+        if (NATIVE_SNAPSHOT && capacity >= 512 && leaf instanceof FlatPort.Owned
+                && ((FlatPort.Owned) leaf).aenut$copyNative(copy, capacity)) return copy.stream();
         // Iterating can remove empty entries. Finish exactly once, before
         // invoking any destination, even if it aliases the source.
         StreamSupport.stream(leaf.spliterator(), false).forEach(copy::add);

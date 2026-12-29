@@ -98,9 +98,12 @@ if __name__ == "__main__":
             "appeng.util.inv.ItemListIgnoreCrafting": "WrappedListMixin"}, guava=guava)
         run(tmp, cp, "Projection", deps["appliedenergistics2"])
         compile_java(tmp, [SRC / "Checks.java", SRC / "ChangeChecks.java", SRC / "PriorityChecks.java",
+                           SRC / "SnapshotChecks.java",
                            SRC / "PatternHelper.java", SRC / "UltimatePatternHelper.java", SRC / "GroupChecks.java"],
                      cp, release=17)
+        run(tmp, cp, "io.github.crazynutlz.aenut.SnapshotChecks", "false")
         for mode in ("false", "true"):
+            run(tmp, cp, "io.github.crazynutlz.aenut.SnapshotChecks", mode, flags=["-Daenut.nativeSnapshot=" + mode])
             run(tmp, cp, "io.github.crazynutlz.aenut.GroupChecks", mode, flags=["-Daenut.smallGroups=" + mode])
         run(tmp, cp, "io.github.crazynutlz.aenut.Checks", deps["appliedenergistics2"], deps["uni"], deps["fastutil"],
             *(["bench"] if args.bench else []))

@@ -6,5 +6,5 @@ import cpw.mods.fml.common.Mod;
 @Mod(modid = "aenut", name = "AENut", version = AENutMod.VERSION,
         acceptedMinecraftVersions = "[1.7.10]", acceptableRemoteVersions = "*")
 public final class AENutMod {
-    public static final String VERSION = "1.2.0-rc.2";
+    public static final String VERSION = "1.3.0-dev.1";
 }

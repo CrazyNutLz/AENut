@@ -27,6 +27,11 @@ public final class FlatPort {
 
     public interface Owned {
         int aenut$source();
+
+        // Never expose the backing set. Implementations may decline the copy.
+        default boolean aenut$copyNative(ArrayList<IAEStack> target, int length) {
+            return false;
+        }
     }
 
     // A proven list is built exclusively by direct native copies. Each
