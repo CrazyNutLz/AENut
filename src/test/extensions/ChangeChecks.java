@@ -12,6 +12,7 @@ import java.lang.management.ManagementFactory;
 import java.util.*;
 import java.util.function.Supplier;
 import fixture.Control;
+import fixture.Previous;
 import fixture.Candidate;
 
 public final class ChangeChecks {
@@ -68,6 +69,16 @@ public final class ChangeChecks {
         return g;
     }
 
+    static Previous previous(Pattern[] ps) {
+        Previous g = new Previous();
+        for (var p : ps) {
+            g.addCraftingOption(null, p);
+            if (p.id % 17 == 0) g.addCraftingOption(null, p);
+        }
+        g.setPatternsFromCraftingMethods();
+        return g;
+    }
+
     static void compare(Map<?,?> a, Map<?,?> b) {
         assert a.equals(b);
         assert new ArrayList<>(a.keySet()).equals(new ArrayList<>(b.keySet()));
@@ -95,6 +106,25 @@ public final class ChangeChecks {
             }
         }
         System.out.println("PASS 70 actual pattern rebuild pairs, input-only, substitute, collision, ties, mediums and snapshots");
+    }
+
+    static Pattern[] duplicates(int count, int copies) {
+        Pattern[] keys = patterns(count, 1, false);
+        Pattern[] input = new Pattern[count * copies];
+        Arrays.setAll(input, i -> keys[i % count]);
+        return input;
+    }
+
+    static void shared() {
+        for (int copies : new int[]{1, 2, 3, 4, 5, 9, 10, 11, 24, 64, 128}) {
+            Pattern[] ps = duplicates(61, copies);
+            Control a = control(ps);
+            Candidate b = candidate(ps);
+            compare(a.craftingMethods, b.craftingMethods);
+            compare(a.craftableItems, b.craftableItems);
+            compare(a.craftableItemsSnapshot, b.craftableItemsSnapshot);
+        }
+        System.out.println("PASS medium expansion, duplicate registrations and immutable snapshots through 128 copies");
     }
 
     static final class Leaf {
@@ -184,6 +214,7 @@ public final class ChangeChecks {
 
     public static void main(String[] args) {
         patterns();
+        shared();
         network();
         if (args.length == 0) return;
         for (int size : new int[]{64, 8192}) {
@@ -192,7 +223,11 @@ public final class ChangeChecks {
         }
         for (int width : new int[]{1, 8, 8, 1}) {
             var ps = patterns(4096, width, false);
-            bench("pattern-" + width, 7, () -> control(ps), () -> candidate(ps));
+            bench("rebuild-" + width, 7, () -> previous(ps), () -> candidate(ps));
+        }
+        for (int copies : new int[]{2, 3, 5, 9, 12, 32, 64}) {
+            var ps = duplicates(8192 / copies, copies);
+            bench("medium-" + copies, 9, () -> previous(ps), () -> candidate(ps));
         }
     }
 }

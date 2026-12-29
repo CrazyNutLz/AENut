@@ -57,7 +57,8 @@ def weave(tmp, jar, deps, kit, mod, targets, layer="base"):
     (tmp / "targets").write_text("\n".join(targets) + "\n", "utf-8")
     with zipfile.ZipFile(jar) as z:
         spec = json.loads(z.read("mixins." + PKG.split("/")[-1] + ".json"))
-    spec["mixins"] = list(targets.values())
+    spec["mixins"] = [name for value in targets.values()
+                      for name in (value if isinstance(value, tuple) else (value,))]
     (tmp / "mixins.extensions.json").write_text(json.dumps(spec), "utf-8")
     for i, resource in enumerate(("mixins.gtnhmixins.json", "mixingasm.mixin.json")):
         (tmp / resource).write_text(json.dumps({"package": "fixture.early" + str(i),
@@ -80,10 +81,13 @@ if __name__ == "__main__":
         compile_java(tmp, [SRC / "RemoteVersion.java"], gate, release=17)
         run(tmp, gate, "io.github.crazynutlz.aenut.test.RemoteVersion")
         check_fastutil(tmp, jar, deps["fastutil"])
+        cache = "appeng.me.cache.CraftingGridCache"
+        weave(tmp, jar, deps, args.kit, "appliedenergistics2", {cache: "PatternGroupsMixin"})
+        (tmp / (cache.replace(".", "/") + ".class")).rename(tmp / "previous.dat")
         cp = weave(tmp, jar, deps, args.kit, "appliedenergistics2", {
             "appeng.util.item.PrioritizedNetworkItemList": "PriorityViewMixin",
             "appeng.tile.storage.TileIOPort": "PortMixin",
-            "appeng.me.cache.CraftingGridCache": "PatternGroupsMixin",
+            cache: ("PatternGroupsMixin", "RebuildListsMixin"),
             "appeng.util.item.HashBasedItemList": "RecordMergeMixin",
             "appeng.util.item.NetworkItemList": "NetworkSnapshotMixin",
             "appeng.util.inv.ItemListIgnoreCrafting": "WrappedListMixin"})

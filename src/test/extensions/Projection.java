@@ -94,6 +94,7 @@ public final class Projection {
         m.visitEnd();
         write(platform);
         groups(z.getInputStream(z.getEntry(path)).readAllBytes(), "Control");
+        groups(Files.readAllBytes(Path.of("previous.dat")), "Previous");
         groups(Files.readAllBytes(Path.of(path)), "Candidate");
     }
 

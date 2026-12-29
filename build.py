@@ -20,6 +20,8 @@ DEPS = {
           "f66e1d5db3496a209f48e6264c566264c50b0f00f071e2a29efc93611696dbea"),
     "fastutil": ("libraries/it/unimi/dsi/fastutil/8.5.18/fastutil-8.5.18.jar",
            "9094ae67d01d0ad246f886f11ad557fc2e79c72cbf3feed83e1512a8ae90a74a"),
+    "guava": ("libraries/com/google/guava/guava/17.0/guava-17.0.jar",
+              "8c36a80ea613d0b6b8040a17cf837c5bbe3677bc1b06a058a6c174fdb787ebbc"),
     "mc": ("libraries/net/minecraft/server/1.7.10/server-1.7.10.jar",
            "c70870f00c4024d829e154f7e5f4e885b02dd87991726a3308d81f513972f3fc"),
 }
