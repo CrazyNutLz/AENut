@@ -6,7 +6,7 @@ import appeng.util.inv.ItemListIgnoreCrafting;
 import appeng.util.item.HashBasedItemList;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.IdentityHashMap;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -20,6 +20,10 @@ import java.util.stream.Stream;
  */
 public final class FlatPort {
     private FlatPort() {}
+
+    public interface Wrapped {
+        boolean aenut$isNativeList();
+    }
 
     public interface View {
         Stream<?> aenut$ascending(Object network);
@@ -35,16 +39,24 @@ public final class FlatPort {
         List<Map.Entry<Integer,IItemList>> ordered = new ArrayList<>(buckets.entrySet());
         // Reject the entire graph before inspecting any inventory. Never
         // re-enumerate a handler after discovering a filter or a subnetwork.
+        int expected = 0;
         for (Map.Entry<Integer,IItemList> part : ordered) {
             IItemList list = part.getValue();
-            if (part.getKey() == null || list == null || (list.getClass() != ItemListIgnoreCrafting.class
-                    && list.getClass() != HashBasedItemList.class)) return null;
+            if (part.getKey() == null || list == null) return null;
+            if (list.getClass() != HashBasedItemList.class && (list.getClass() != ItemListIgnoreCrafting.class
+                    || !(list instanceof Wrapped) || !((Wrapped) list).aenut$isNativeList())) return null;
         }
-        ordered.sort(Map.Entry.comparingByKey());
-        List<IAEStack> snapshot = new ArrayList<>();
-        IdentityHashMap<IAEStack,Boolean> seen = new IdentityHashMap<>();
+        for (Map.Entry<Integer,IItemList> part : ordered) {
+            // Only a bounded allocation hint, never a traversal limit.
+            int count = part.getValue().size();
+            if (count < 0) return null;
+            expected += Math.min(65536 - expected, count);
+        }
+        if (ordered.size() > 1) ordered.sort(Map.Entry.comparingByKey());
+        List<IAEStack> snapshot = new ArrayList<>(expected);
+        ReferenceOpenHashSet<IAEStack> seen = new ReferenceOpenHashSet<>(expected);
         Consumer<IAEStack> append = stack -> {
-            if (seen.put(stack, Boolean.TRUE) == null) snapshot.add(stack);
+            if (seen.add(stack)) snapshot.add(stack);
         };
         for (Map.Entry<Integer,IItemList> part : ordered) part.getValue().forEach(append);
         return snapshot.stream();

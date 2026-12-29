@@ -55,7 +55,7 @@ if __name__ == "__main__":
         cp = weave(tmp, jar, deps, args.kit, "appliedenergistics2", {
             "appeng.util.item.PrioritizedNetworkItemList": "PriorityViewMixin",
             "appeng.tile.storage.TileIOPort": "PortMixin",
-            "appeng.util.item.HashBasedItemList": "RecordsMixin"})
+            "appeng.util.inv.ItemListIgnoreCrafting": "WrappedListMixin"})
         run(tmp, cp, "Projection", deps["appliedenergistics2"])
         compile_java(tmp, [SRC / "Checks.java"], cp, release=17)
         run(tmp, cp, "io.github.crazynutlz.aenut.Checks", deps["appliedenergistics2"], deps["uni"], deps["fastutil"])

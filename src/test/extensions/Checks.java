@@ -35,7 +35,7 @@ public final class Checks {
         assert Compatibility.select(true, ae, uni, fast, Compatibility.switches(null, properties)).isEmpty();
         Files.createFile(config.resolve("aenut-disable-port.flag"));
         assert Compatibility.select(true, ae, uni, fast, Compatibility.switches(config.toFile(), properties))
-                .equals(List.of("RecordsMixin"));
+                .isEmpty();
         Files.createFile(config.resolve("aenut-disable.flag"));
         assert Compatibility.select(true, ae, uni, fast, Compatibility.switches(config.toFile(), properties)).isEmpty();
     }
@@ -59,12 +59,9 @@ public final class Checks {
     }
 
     static void records() throws Exception {
-        var field = HashBasedItemList.class.getDeclaredField("records");
-        field.setAccessible(true);
         for (int seed = 0; seed < 8; ++seed) {
             var a = new ControlList();
             var b = new HashBasedItemList();
-            assert field.get(b) instanceof RecordSet;
             var rng = new Random(seed);
             a.add(null); b.add(null);
             for (int round = 0; round < 10000; ++round) {
@@ -132,6 +129,16 @@ public final class Checks {
         nested.addNetworkItems(null, -1, new HashBasedItemList());
         nested.addNetworkItems(null, 2, view());
         assert flat(nested) == null;
+        var wrapped = view();
+        wrapped.addNetworkItems(null, 0, new ItemListIgnoreCrafting<>(view()));
+        assert flat(wrapped) == null;
+        var foreign = view();
+        @SuppressWarnings("unchecked")
+        IItemList<IAEItemStack> unknown = (IItemList<IAEItemStack>) java.lang.reflect.Proxy.newProxyInstance(
+                Checks.class.getClassLoader(), new Class[]{IItemList.class},
+                (proxy, method, args) -> { throw new AssertionError("foreign list queried"); });
+        foreign.addNetworkItems(null, 0, new ItemListIgnoreCrafting<>(unknown));
+        assert flat(foreign) == null;
         for (int seed = 0; seed < 250; seed++) {
             Graph a = new Graph(seed), b = new Graph(seed);
             assert a.ids(false, false).equals(b.ids(true, false)) : seed;

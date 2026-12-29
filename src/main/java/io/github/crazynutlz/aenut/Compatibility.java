@@ -55,7 +55,6 @@ public final class Compatibility {
         Path config = configDir.toPath();
         disableIfPresent(config, effective, "enabled", "aenut-disable.flag");
         disableIfPresent(config, effective, "port", "aenut-disable-port.flag");
-        disableIfPresent(config, effective, "records", "aenut-disable-records.flag");
         return effective;
     }
 
@@ -75,10 +74,10 @@ public final class Compatibility {
                 || !enabled(settings, "enabled")) return Collections.emptyList();
         List<String> result = new ArrayList<>();
         if (enabled(settings, "port")) {
+            result.add("WrappedListMixin");
             result.add("PriorityViewMixin");
             result.add("PortMixin");
         }
-        if (enabled(settings, "records")) result.add("RecordsMixin");
         return result;
     }
 }
