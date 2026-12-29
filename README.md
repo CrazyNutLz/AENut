@@ -2,6 +2,12 @@
 
 独立的服务端 AE2 补丁。配套 [Crucible Nut](https://github.com/CrazyNutLz/Crucible) 和 [GTNut](https://github.com/CrazyNutLz/GTNut)。不分发原始 MOD、游戏文件、存档或运行日志。
 
+## 1.2.0-rc.1
+
+[适用范围、逐项关闭和对照](验证1.2.md) · [Crucible Nut 1.8 联合验证](https://github.com/CrazyNutLz/Crucible/blob/nut/rc-1.8.0-1/nut/rc18/验证记录.md) · [GTNut 1.3](https://github.com/CrazyNutLz/GTNut/tree/rc/1.3.0-1)
+
+加快原生记录合并、部分重复网络快照与多网端口处理。重建时减少单输出列表的拷贝。每次通知仍需同步处理，合网、插拔与跨维度加载仍可能出现长刻。小表和部分单网负载有回退，使用前请看对照和停用方式。
+
 ## 1.1.0-rc.1
 
 与 [Crucible Nut 1.7 RC.1](https://github.com/CrazyNutLz/Crucible/tree/nut/rc-1.7.0-1/nut/rc17) 和 [GTNut 1.2 RC.1](https://github.com/CrazyNutLz/GTNut/tree/rc/1.2.0-1) 联测。保留原端口优化及已核验的 AE2 rv3-beta-1095-GTNH、UniMixins 0.3.1、fastutil 8.5.18 整包摘要和 Java 21 门禁。新增两项启动选择，仍由原线程同步执行。
