@@ -1,11 +1,38 @@
 # AENut
 
-面向 GTNH 的独立服务端 AE2 Mixin 补丁。配套项目为 [Crucible Nut](https://github.com/CrazyNutLz/Crucible) 与 [GTNut](https://github.com/CrazyNutLz/GTNut)。
+独立的服务端 AE2 补丁。配套 [Crucible Nut](https://github.com/CrazyNutLz/Crucible) 和 [GTNut](https://github.com/CrazyNutLz/GTNut)。不分发原始 MOD、游戏文件、存档或运行日志。
 
-## 1.0 研发中
+## 1.0.0-rc.1
 
-先研究 ME IO 端口、库存合并和 GT 机器通过 ME 输入仓查询物品的成本。目标版本为 AE2 rv3-beta-1095-GTNH、UniMixins 0.3.1。当前没有可用于生产的发行版。
+针对 ME IO 端口从网络填入存储元件时的优先级枚举。限定为一个原生网络、已识别的原生物品列表及其忽略合成标记的原生包装。原逻辑为每项构造路径并排序。在这样的扁平结构上，每条路径只有一个整数。按相同顺序对优先级桶排序后顺序收集快照，以引用身份去重，保留端口自身第二次按值去重以及所有后续 IO。没有跨刻缓存、异步访问或修改库存实现。
 
-- 只在经验证的服务端依赖组合加载补丁。更新整合包前先移除补丁，并复核目标类和实际变换结果。
-- 不改变原 MOD 文件、存档、网络权限、物品优先级、模拟与实际提取次序、合成任务或能量结算。
-- 使用合成网络进行隔离验证。仓库不分发游戏文件、第三方 MOD、玩家数据或运行日志。
+跨网、嵌套、流体、未知包装、未知处理器、非升序或其他不符合条件的请求走 AE 原实现。保留 AE 的权限、模拟、真实提取与插入、余量退回、能量结算、堵塞与休眠逻辑。没有新增方块、物品、世界数据或网络通道。原版客户端不需要安装 AENut。
+
+| 条件 | 已核验的目标 |
+|---|---|
+| 服务端 | Java 21，GTNH，联合验证使用 Crucible Nut 1.6 RC.1 |
+| AE2 | rv3-beta-1095-GTNH |
+| UniMixins | 0.3.1 |
+| fastutil | 8.5.18 |
+
+运行时校验三个依赖的完整文件 SHA-256。版本字符串相同也可能因文件变化停用。成功时启动输出含 `knownAE=true knownLoader=true knownFastutil=true` 和 `WrappedListMixin, PriorityViewMixin, PortMixin`。这说明选择了注入项，不能证明特定网络已命中。兼容性、试验结果与剩余风险见[验证说明](验证说明.md)。
+
+### 停用和更新
+
+- 仅在受控停服维护时在服务端加载一个 AENut JAR。默认针对已识别组合启用。下次启动前放置空文件 `config/aenut-disable-port.flag` 可关闭 IO 优化，`config/aenut-disable.flag` 可关闭整个补丁。也可使用 JVM 属性 `-Daenut.port=false` 或 `-Daenut.enabled=false`。受限启动脚本使用空文件，不追加 JVM 选项。
+- 更新整合包前停服、备份、移除补丁。在隔离副本中分别比较三个依赖。差异报告只提示需要审查的类。整包中其他转换器即便没有改变这些原件，也可能改变待注入方法。检查生命周期、调用点数量、优先级、过滤及去重语义，执行真实变换、联合测试、停服读档和回退后再发布。不要只改白名单。
+- 移除带 FML 身份的服务端补丁可能出现缺少该 MOD 的提示。若出现缺失物品、方块、注册项、玩家数据或能量异常，停止加载并使用已验证的停服回退点，切勿自动确认。
+
+### 隔离开发
+
+使用 Python 3.11+、JDK 21、已备妥的开发整合包和经校验的核心。命令中的路径为占位符。先确保工作树、缓存和临时目录都位于独立开发区。
+
+```text
+python -B build.py --kit KIT --core CORE.jar
+python -B test.py --kit KIT --core CORE.jar
+python -B tools/review_update.py ae OLD_AE.jar NEW_AE.jar
+python -B tools/review_update.py loader OLD_UNI.jar NEW_UNI.jar
+python -B tools/review_update.py fastutil OLD_FASTUTIL.jar NEW_FASTUTIL.jar
+```
+
+构建只读取指定依赖，输出在 `build/`。差分测试使用隔离进程及临时投影，均不进入分发 JAR。整包测试源码在 `src/test/industrial`，需配套 GTNut 和 Crucible 测试工具，严禁在运营实例运行。
