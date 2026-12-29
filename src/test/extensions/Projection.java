@@ -110,8 +110,18 @@ public final class Projection {
             }
             ClassNode api = load(z, "api/storage/data/IAEStack");
             api.methods.removeIf(m -> Set.of("getChatComponent", "writeToNBTGeneric", "toNBTGeneric",
-                    "getItemStackForNEI").contains(m.name));
+                    "getItemStackForNEI", "drawInGui", "drawOverlayInGui", "drawOnBlockFace",
+                    "writeToPacket", "writeToPacketGeneric", "fromPacketGeneric").contains(m.name));
             write(api);
+            var rename = new java.util.HashMap<String, String>();
+            for (String suffix : new String[]{"", "$1", "$2"}) {
+                rename.put(P + "ItemList" + suffix, P + "UnmodifiedItemList" + suffix);
+            }
+            for (String oldName : rename.keySet()) {
+                var alternate = new ClassNode();
+                load(z, oldName.substring(P.length())).accept(new ClassRemapper(alternate, new SimpleRemapper(rename)));
+                write(alternate);
+            }
             ClassNode raw = load(z, "HashBasedItemList");
             ClassNode original = new ClassNode();
             raw.accept(new ClassRemapper(original, new SimpleRemapper(raw.name, P + "ControlList")));

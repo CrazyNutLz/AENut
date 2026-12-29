@@ -373,6 +373,119 @@ public final class ChangeChecks {
         System.out.println("PASS foreign lists, aliases, nulls, eager reads, filter side effects, CME, subclass");
     }
 
+    @SuppressWarnings("unchecked")
+    static void foreignHead() throws ReflectiveOperationException {
+        var field = appeng.util.item.ItemList.class.getDeclaredField("setRecords");
+        field.setAccessible(true);
+        for (int mode = 0; mode < 3; ++mode) {
+            var list = new appeng.util.item.ItemList();
+            var table = (Set<Object>) field.get(list);
+            int[] visits = {0};
+            int behavior = mode;
+            Object record = java.lang.reflect.Proxy.newProxyInstance(ChangeChecks.class.getClassLoader(),
+                    new Class[]{IAEItemStack.class}, (self, method, args) -> switch (method.getName()) {
+                        case "hashCode" -> 7;
+                        case "equals" -> self == args[0];
+                        case "isMeaningful" -> {
+                            ++visits[0];
+                            if (behavior == 2) throw new IllegalArgumentException("foreign");
+                            yield behavior == 1;
+                        }
+                        default -> throw new AssertionError(method);
+                    });
+            assert table.add(record);
+            try {
+                assert list.isEmpty() == (mode == 0);
+                assert mode != 2;
+            } catch (IllegalArgumentException e) {
+                assert mode == 2 && "foreign".equals(e.getMessage());
+            }
+            assert visits[0] == 1 && list.size() == (mode == 0 ? 0 : 1);
+        }
+    }
+
+    static void emptyLists() {
+        for (int scenario = 0; scenario < 8; scenario++) {
+            var rnd = new Random(9876 + scenario);
+            var control = new appeng.util.item.UnmodifiedItemList((scenario & 1) != 0);
+            var fast = new appeng.util.item.ItemList((scenario & 1) != 0);
+            for (int i = 0; i < 3500; ++i) {
+                int id = rnd.nextInt(160);
+                AEItemStack item = Checks.stack(id, (scenario & 2) == 0 ? id * 12345677 : id % 4, i - 900);
+                if (i % 3 != 0) item.reset();
+                if (i % 13 == 0) item.setCraftable(true);
+                if (i % 17 == 0) item.setCountRequestable(1);
+                if (i % 29 == 0) item.setCountRequestableCrafts(123);
+                if (i % 31 == 0) item.setStackSize(Long.MIN_VALUE);
+                if (i % 41 == 0) item.setStackSize(-1);
+                switch (rnd.nextInt(12)) {
+                    case 0 -> { control.resetStatus(); fast.resetStatus(); }
+                    case 1 -> { control.addCrafting(item); fast.addCrafting(item); }
+                    case 2 -> { control.addRequestable(item); fast.addRequestable(item); }
+                    case 3 -> { control.addStorage(item); fast.addStorage(item); }
+                    default -> { control.add(item); fast.add(item); }
+                }
+                if ((scenario & 4) != 0 && i % 11 == 0) {
+                    var a = control.findPrecise(item);
+                    var b = fast.findPrecise(item);
+                    if (a != null) { a.reset(); b.reset(); }
+                }
+                boolean before = control.isEmpty();
+                assert fast.isEmpty() == before;
+                assert fast.size() == control.size() : "missing or extra deletion";
+                for (int k = 0; k < 160; ++k) {
+                    var probe = Checks.stack(k, (scenario & 2) == 0 ? k * 12345677 : k % 4, 1);
+                    Checks.same(control.findPrecise(probe), fast.findPrecise(probe));
+                }
+            }
+        }
+        assert new appeng.util.item.ItemList().isEmpty();
+        System.out.println("PASS 28000 priority list probes including deletion, sorted records and mutations");
+    }
+
+    static void emptyBench() {
+        var prior = new appeng.util.prioitylist.PrecisePriorityList[16];
+        var next = new appeng.util.prioitylist.PrecisePriorityList[16];
+        for (int i = 0; i < prior.length; ++i) {
+            var a = new appeng.util.item.UnmodifiedItemList();
+            var b = new appeng.util.item.ItemList();
+            for (int j = 0; j < i; j++) {
+                var x = Checks.stack(j, i * 7739203 + j, j + 1);
+                a.add(x);
+                b.add(x);
+            }
+            prior[i] = new appeng.util.prioitylist.PrecisePriorityList<>(a);
+            next[i] = new appeng.util.prioitylist.PrecisePriorityList<>(b);
+        }
+        for (int i = 0; i < 6000000; i++) {
+            sink = prior[i & 15].isEmpty();
+            sink = next[i & 15].isEmpty();
+        }
+        for (int n : new int[]{0, 1, 8, 63, 256, 4096}) {
+            var a = new appeng.util.prioitylist.PrecisePriorityList[64];
+            var b = new appeng.util.prioitylist.PrecisePriorityList[64];
+            var rng = new Random(845);
+            for (int i = 0; i < 64; i++) {
+                var old = new appeng.util.item.UnmodifiedItemList();
+                var list = new appeng.util.item.ItemList();
+                for (int k = 0; k < n; ++k) {
+                    var item = Checks.stack(k, rng.nextInt(), 1);
+                    old.add(item);
+                    list.add(item);
+                }
+                a[i] = new appeng.util.prioitylist.PrecisePriorityList<>(old);
+                b[i] = new appeng.util.prioitylist.PrecisePriorityList<>(list);
+            }
+            for (int k = 0; k < 1000000 / Math.max(n, 1); ++k) {
+                sink = a[k & 63].isEmpty();
+                sink = b[k & 63].isEmpty();
+            }
+            int[] cursor = {0, 0};
+            bench("empty-" + n, 64 * Math.max(1, 16384 / Math.max(n, 4)),
+                    () -> a[cursor[0]++ & 63].isEmpty(), () -> b[cursor[1]++ & 63].isEmpty());
+        }
+    }
+
     static volatile Object sink;
 
     static void bench(String name, int loops, Supplier<Object> baseline, Supplier<Object> patched) {
@@ -412,13 +525,16 @@ public final class ChangeChecks {
         bench("owned-net-" + n, 65536/n, () -> y.fill(true), () -> x.fill(true));
     }
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
+        foreignHead();
         patterns();
         shared();
         network();
         graphs();
         testDeepGraphs();
+        emptyLists();
         if (args.length == 0) return;
+        emptyBench();
         graphBench();
         for (int n : new int[]{256, 4096, 32768}) testOwned(n);
         for (int size : new int[]{64, 8192}) {

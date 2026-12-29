@@ -88,6 +88,7 @@ if __name__ == "__main__":
             "appeng.util.item.PrioritizedNetworkItemList": "PriorityViewMixin",
             "appeng.tile.storage.TileIOPort": "PortMixin",
             cache: ("PatternGroupsMixin", "RebuildListsMixin"),
+            "appeng.util.item.ItemList": "FirstRecordMixin",
             "appeng.util.item.HashBasedItemList": ("RecordMergeMixin", "OwnedRecordMixin"),
             "appeng.util.item.NetworkItemList": ("NetworkSnapshotMixin", "NetworkGraphMixin"),
             "appeng.util.inv.ItemListIgnoreCrafting": "WrappedListMixin"})

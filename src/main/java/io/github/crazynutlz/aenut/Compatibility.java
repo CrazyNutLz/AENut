@@ -68,6 +68,7 @@ public final class Compatibility {
         disableIfPresent(config, effective, "network", "aenut-disable-network.flag");
         disableIfPresent(config, effective, "patterns", "aenut-disable-patterns.flag");
         disableIfPresent(config, effective, "graph", "aenut-disable-graph.flag");
+        disableIfPresent(config, effective, "first", "aenut-disable-first.flag");
         disableIfPresent(config, effective, "owned", "aenut-disable-owned.flag");
         disableIfPresent(config, effective, "records", "aenut-disable-records.flag");
         disableIfPresent(config, effective, "rebuild", "aenut-disable-rebuild.flag");
@@ -97,6 +98,7 @@ public final class Compatibility {
             result.add("NetworkGraphMixin");
         }
         if (enabled(settings, "patterns")) result.add("PatternGroupsMixin");
+        if (enabled(settings, "first")) result.add("FirstRecordMixin");
         if (enabled(settings, "records")) {
             result.add("RecordMergeMixin");
             if ((network || port) && enabled(settings, "owned")) result.add("OwnedRecordMixin");
