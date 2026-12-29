@@ -97,6 +97,40 @@ final class PortProbe {
         return total;
     }
 
+    // Different JVMs have different System.identityHashCode(AESharedNBT)
+    // values. Compare the exact same live stack objects inside one process.
+    void compareOrder(Object port) throws Exception {
+        Object storageGrid = get(get(port, "getProxy"), "getStorage");
+        Object monitor = type(STORAGE + "IStorageMonitorable").getMethod("getItemInventory").invoke(storageGrid);
+        Object iteration = type("appeng.util.IterationCounter").getMethod("fetchNewId").invoke(null);
+        Object view = type(STORAGE + "IMEMonitor").getMethod("getAvailableItemsWithPriority", int.class)
+                .invoke(monitor, iteration);
+        Class<?> cls = type("appeng.util.item.PrioritizedNetworkItemList");
+        Object root = cls.getMethod("getNetwork").invoke(view);
+        require(view.getClass() == cls && root.getClass() == type("appeng.me.storage.NetworkInventoryHandler"),
+                "not a native network");
+        Method redirect = null;
+        for (Method m : port.getClass().getDeclaredMethods()) {
+            if (!m.getName().contains("aenut$ordered")) continue;
+            require(redirect == null, "duplicate redirect");
+            redirect = m;
+        }
+        require((redirect != null) == Boolean.getBoolean("nut.lab.verifyPort"), "port hook selection");
+        Object[] expected = ((java.util.stream.Stream<?>) cls.getMethod("getItems", boolean.class)
+                .invoke(view, true)).toArray();
+        require(expected.length >= 200 && expected.length <= 256, "missing priority inventory " + expected.length);
+        if (redirect == null) return;
+        Object probe = cls.getMethod("aenut$ascending", Object.class).invoke(view, root);
+        require(probe != null, "unexpected priority fallback");
+        Object[] direct = ((java.util.stream.Stream<?>) probe).toArray();
+        redirect.setAccessible(true);
+        Object[] actual = ((java.util.stream.Stream<?>) redirect.invoke(port, view, true)).distinct().toArray();
+        require(direct.length == expected.length && actual.length == direct.length, "ME priority count");
+        for (int i = 0; i < expected.length; ++i) {
+            require(expected[i] == direct[i] && expected[i] == actual[i], "changed live priority order " + i);
+        }
+    }
+
     void audit(int tick) throws Exception {
         require(Bukkit.isPrimaryThread(), "async port audit");
         long total = 0, digest = 1;
@@ -106,6 +140,7 @@ final class PortProbe {
             Object power = block(d, 0, kit.powerBlock, false);
             Object drive = block(d, 1, kit.driveBlock, false);
             Object port = block(d, 2, kit.portBlock, false);
+            if (fresh && tick > 0) compareOrder(port);
             mode(port, "OPERATION_MODE", "OperationMode", "FILL", false);
             mode(port, "FULLNESS_MODE", "FullnessMode", "FULL", false);
             long[] sums = new long[DRIVES * TYPES];
@@ -127,8 +162,12 @@ final class PortProbe {
                 require(sums[i] == QUANTITY, "conservation grid=" + d + " type=" + i + " count=" + sums[i]);
             }
             double currentPower = (Double) get(power, "getAECurrentPower");
-            require(cells == 2 && moved > previous[d] && currentPower > 0
-                    && (energy[d] == 0 || currentPower < energy[d]), "stalled transfer " + d + " moved=" + moved
+            // Fresh: real movement. On restart the first 256k cell has
+            // 51 types and 1024 bytes left. 52 types would require 266240
+            // bytes. Do not refill, clear or bypass this natural blockage.
+            boolean valid = currentPower > 0 && (energy[d] == 0 || currentPower < energy[d])
+                    && (fresh ? moved > previous[d] : moved == 51L * QUANTITY);
+            require(cells == 2 && valid, "stalled transfer " + d + " moved=" + moved
                             + " power=" + currentPower + " cells=" + cells);
             previous[d] = moved;
             energy[d] = currentPower;
@@ -138,7 +177,8 @@ final class PortProbe {
             charge += currentPower;
         }
         System.out.println("AENutFill tick=" + tick + " grids=" + GRIDS + " moved=" + total + " min=" + min
-                + " max=" + max + " charge=" + charge + " digest=" + digest);
+                + " max=" + max + " charge=" + charge + " digest=" + digest
+                + " orders=" + (fresh && tick > 0 && Boolean.getBoolean("nut.lab.verifyPort") ? GRIDS : 0));
     }
 
     void step(int tick) throws Exception {
@@ -147,6 +187,6 @@ final class PortProbe {
             if (tick >= 850 && tick < 850 + GRIDS) install(tick - 850);
             if (tick >= 950 && tick < 950 + GRIDS) supply(tick - 950);
             if (tick == 1390 || tick == 5300) audit(tick);
-        } else if (tick == 300 || tick == 1310) audit(tick);
+        } else if (tick == 180 || tick == 490 || tick == 1310) audit(tick);
     }
 }
