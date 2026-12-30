@@ -19,6 +19,8 @@ import java.util.stream.Stream;
  * The port still performs its second, value-based distinct and all IO.
  */
 public final class FlatPort {
+    static final boolean NATIVE_PORT = Boolean.getBoolean("aenut.nativePortSnapshot");
+
     private FlatPort() {}
 
     public interface Wrapped {
@@ -78,10 +80,25 @@ public final class FlatPort {
             expected += Math.min(65536 - expected, count);
         }
         if (ordered.size() > 1) ordered.sort(Map.Entry.comparingByKey());
-        List<IAEStack> snapshot = new ArrayList<>(expected);
+        ArrayList<IAEStack> snapshot = new ArrayList<>(expected);
         if (independent(ordered)) {
+            IItemList single = null;
+            if (NATIVE_PORT && expected >= 512 && ordered.size() == 1) {
+                IItemList bucket = ordered.get(0).getValue();
+                // expected saturates at 65536. Do not interpret a capped
+                // allocation hint as proof of the size of a larger list.
+                if (expected < 65536 || bucket.size() == expected) {
+                    single = bucket;
+                    if (((Owned) single).aenut$copyNative(snapshot, expected)) return snapshot.stream();
+                }
+            }
             for (Map.Entry<Integer,IItemList> part : ordered) part.getValue().forEach(v -> snapshot.add((IAEStack) v));
             if (snapshot.size() == expected && independent(ordered)) return snapshot.stream();
+            // Pruning used the original iterator. The only backing store
+            // still owns each surviving identity once. Leave the port's
+            // second, value-based distinct() and all transfer logic intact.
+            if (single != null && snapshot.size() < expected && source(single) != 0
+                    && snapshot.size() == single.size()) return snapshot.stream();
             // A sparse iterator may prune records. Never traverse it again.
             ReferenceOpenHashSet<IAEStack> visited = new ReferenceOpenHashSet<>(expected);
             snapshot.removeIf(v -> !visited.add(v));

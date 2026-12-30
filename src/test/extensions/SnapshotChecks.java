@@ -117,9 +117,75 @@ public final class SnapshotChecks {
         System.out.println("PASS clustered removals=" + cases + " original order, wrap, reentry and revocation");
     }
 
+    private static void port(int n, boolean wrapped, int mode) {
+        ChangeChecks.Leaf a = new ChangeChecks.Leaf(0, 0);
+        ChangeChecks.Leaf b = new ChangeChecks.Leaf(0, 0);
+        int hash = 0;
+        int mask = it.unimi.dsi.fastutil.HashCommon.arraySize(n, 0.75f) - 1;
+        if (mode == 3)
+            while ((it.unimi.dsi.fastutil.HashCommon.mix(hash) & mask) != mask) ++hash;
+        for (ChangeChecks.Leaf leaf : new ChangeChecks.Leaf[]{a, b}) {
+            for (int i = 0; i < n; ++i) {
+                var item = Checks.stack(i, mode == 3 ? hash : i * 257, i + 1);
+                if (mode == 4 && i == n - 1) leaf.items.addStorage(item);
+                else leaf.items.add(item);
+                leaf.ids.put(leaf.items.findPrecise(item), i);
+            }
+            assert leaf.ids.size() == n && (FlatPort.source(leaf.items) == 0) == (mode == 4);
+            int index = 0, removed = 0;
+            for (var stack : leaf.items) {
+                if ((mode == 1 && index == 0) || (mode == 2 && index == n - 1)
+                        || ((mode == 3 || mode == 4) && index % 7 == 0) || mode == 5) {
+                    stack.reset();
+                    ++removed;
+                }
+                ++index;
+            }
+            var view = Checks.view();
+            if (wrapped) view.addNetworkItems(null, -3, new ItemListIgnoreCrafting<>(leaf.items));
+            else view.addNetworkItems(null, -3, leaf.items);
+            if (mode == 6) view.addNetworkItems(null, 10, leaf.items);
+            var stream = leaf == a ? view.getItems(true) : Checks.flat(view);
+            var it = stream.distinct().iterator();
+            while (it.hasNext()) {
+                leaf.seen.add(java.util.Objects.requireNonNull(leaf.ids.get(it.next())));
+                if (mode == 7) break;
+                if (mode == 8 && leaf.seen.size() == 1)
+                    leaf.items.add(Checks.stack(777777, 83421, 1));
+            }
+            assert leaf.seen.size() == (mode == 7 ? 1 : n - removed);
+            assert leaf.items.size() == n - removed + (mode == 8 ? 1 : 0);
+        }
+        assert a.seen.equals(b.seen);
+        var original = a.items.iterator();
+        for (var item : b.items) {
+            assert original.hasNext();
+            Checks.same(original.next(), item);
+        }
+        assert !original.hasNext();
+    }
+
+    private static void ports() {
+        int cases = 0;
+        for (int n : new int[]{1, 511, 512, 513, 768, 4096, 65536, 65537}) {
+            for (int mode = 0; mode < 9; ++mode) {
+                if (mode == 3 && n > 768) continue;
+                for (boolean wrap : new boolean[]{false, true}) {
+                    port(n, wrap, mode);
+                    ++cases;
+                }
+            }
+        }
+        System.out.println("PASS nativePortSnapshot=" + FlatPort.NATIVE_PORT + " comparisons=" + cases
+                + " full, partial, late removal, wrap, alias, reentry and revoked ownership");
+    }
+
     public static void main(String[] args) {
         if (!SnapshotChecks.class.desiredAssertionStatus()) throw new AssertionError("enable assertions");
         assert FlatNetwork.NATIVE_SNAPSHOT == Boolean.parseBoolean(args[0]);
+        assert FlatPort.NATIVE_PORT == (args.length > 1 && Boolean.parseBoolean(args[1]));
+        ports();
+        if (args.length > 2) return;
         for (int n : new int[]{0, 1, 127, 256, 511, 512, 513, 767, 768, 769, 4096, 65536, 65537}) {
             exercise(n, false);
             exercise(n, true);

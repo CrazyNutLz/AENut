@@ -101,9 +101,11 @@ if __name__ == "__main__":
                            SRC / "SnapshotChecks.java",
                            SRC / "PatternHelper.java", SRC / "UltimatePatternHelper.java", SRC / "GroupChecks.java"],
                      cp, release=17)
-        run(tmp, cp, "io.github.crazynutlz.aenut.SnapshotChecks", "false")
+        snapshot = "io.github.crazynutlz.aenut.SnapshotChecks"
+        run(tmp, cp, snapshot, "false")
+        run(tmp, cp, snapshot, "false", "true", "port", flags=["-Daenut.nativePortSnapshot=true"])
         for mode in ("false", "true"):
-            run(tmp, cp, "io.github.crazynutlz.aenut.SnapshotChecks", mode, flags=["-Daenut.nativeSnapshot=" + mode])
+            run(tmp, cp, snapshot, mode, mode, flags=["-Daenut.nativeSnapshot=" + mode, "-Daenut.nativePortSnapshot=" + mode])
             run(tmp, cp, "io.github.crazynutlz.aenut.GroupChecks", mode, flags=["-Daenut.smallGroups=" + mode])
         run(tmp, cp, "io.github.crazynutlz.aenut.Checks", deps["appliedenergistics2"], deps["uni"], deps["fastutil"],
             *(["bench"] if args.bench else []))
