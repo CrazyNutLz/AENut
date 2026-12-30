@@ -1,5 +1,7 @@
 # AENut
 
+[只读摘要与隔离验证](NSM.md) · 本分支为 1.2.0-dev.101，沿用以下 1.2 RC.2 基线。
+
 独立的服务端 AE2 补丁。配套 [Crucible Nut](https://github.com/CrazyNutLz/Crucible) 和 [GTNut](https://github.com/CrazyNutLz/GTNut)。不分发原始 MOD、游戏文件、存档或运行日志。
 
 ## 1.2.0-rc.2
