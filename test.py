@@ -82,7 +82,8 @@ if __name__ == "__main__":
         gate = [tmp, jar, deps["core"], *[next(libs.rglob(name + ".jar")) for name in
                 (guava, "launchwrapper-1.12", "gson-2.14.0", "asm-9.9.1",
                  "commons-lang3-3.12.0", "jopt-simple-4.5")], deps["mc"]]
-        compile_java(tmp, [SRC / "RemoteVersion.java"], gate, release=17)
+        compile_java(tmp, [SRC / "RemoteVersion.java", SRC / "DiagnosticsTest.java"], gate, release=17)
+        run(tmp, gate, "io.github.crazynutlz.aenut.DiagnosticsTest")
         run(tmp, gate, "io.github.crazynutlz.aenut.test.RemoteVersion")
         check_fastutil(tmp, jar, deps["fastutil"])
         cache = "appeng.me.cache.CraftingGridCache"

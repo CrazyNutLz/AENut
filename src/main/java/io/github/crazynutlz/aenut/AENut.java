@@ -30,11 +30,15 @@ public final class AENut implements ILateMixinLoader {
             String uni = Compatibility.digest(Compatibility.archiveOf(ILateMixinLoader.class));
             String fast = Compatibility.fastutilDigest();
             List<String> mixins = Compatibility.select(true, ae, uni, fast, settings);
-            System.out.println("[AENut] " + AENutMod.VERSION + " AE=" + mod.getVersion()
+            String version = mod.getVersion();
+            boolean small = mixins.contains("PatternGroupsMixin") && Boolean.getBoolean("aenut.smallGroups");
+            System.out.println("[AENut] " + AENutMod.VERSION + " AE=" + version
                     + " knownAE=" + Compatibility.AE.equals(ae) + " knownLoader=" + Compatibility.UNI.equals(uni)
                     + " knownFastutil=" + Compatibility.FASTUTIL.equals(fast)
-                    + " smallGroups=" + (mixins.contains("PatternGroupsMixin") && Boolean.getBoolean("aenut.smallGroups"))
+                    + " smallGroups=" + small
                     + " selected=" + mixins);
+            NutDiagnostics.selected(mixins, version, Compatibility.AE.equals(ae),
+                    Compatibility.UNI.equals(uni), Compatibility.FASTUTIL.equals(fast), small);
             return mixins;
         } catch (Exception | LinkageError e) {
             return off("discovery failed " + e.getClass().getSimpleName());
@@ -43,6 +47,7 @@ public final class AENut implements ILateMixinLoader {
 
     private static List<String> off(String why) {
         System.out.println("[AENut] inactive: " + why);
+        NutDiagnostics.inactive(why);
         return Collections.emptyList();
     }
 }
