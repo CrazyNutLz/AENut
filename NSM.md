@@ -1,5 +1,9 @@
 # AENut 只读摘要 v1
 
+当前候选版 1.2.0-rc.3 与 NutBridge 0.4.0-rc.1 在隔离整包完成 v1 直连采样。桥接只读，自动重启保持关闭。上线须按联合清单复核依赖、入口及回退文件。
+
+## 前期联调记录
+
 本分支从 1.2 RC.2 派生，标识为 `1.2.0-dev.101`。仅供隔离联调。独立运行不依赖桥接，回退时只保留原 1.2 RC.2 一份 AENut，沿用原配置。
 
 主线程按需调用公开静态无参方法 `io.github.crazynutlz.aenut.NutDiagnostics.nutSnapshotV1()`。无结果返回 Java null，旧组件没有方法时只降级该项。返回 JSON 字符串时，根字段含 `v=1`、`source=ae`、`version`、`sampledAtMs`。时间采用 Unix 毫秒。普通查询建议相隔至少 5 秒。
