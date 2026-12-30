@@ -2,11 +2,11 @@
 
 独立的服务端 AE2 补丁。配套 [Crucible Nut](https://github.com/CrazyNutLz/Crucible) 和 [GTNut](https://github.com/CrazyNutLz/GTNut)。不分发原始 MOD、游戏文件、存档或运行日志。
 
-## 1.3.0-dev.2
+## 1.3.0-dev.3
 
-[原生清单、空项删除与回归结果](验证1.3-dev.md) · [Crucible Nut 1.9 开发](https://github.com/CrazyNutLz/Crucible/tree/nut/core-1.9)
+[原生清单、单优先级端口与回归结果](验证1.3-dev.md) · [Crucible Nut 1.9 开发](https://github.com/CrazyNutLz/Crucible/tree/nut/core-1.9)
 
-仅供隔离研究。新路径默认关闭。dev.2 目前只做了离线验证。试运行仍使用下方的 1.2 RC.2 配套组合。
+仅供隔离研究。两条新路径均默认关闭。dev.2、dev.3 只做了离线验证。试运行仍使用下方的 1.2 RC.2 配套组合。
 
 ## 1.2.0-rc.2
 
